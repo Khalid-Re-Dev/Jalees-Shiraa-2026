@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { useEffect, useState } from 'react'
+import { useState, useSyncExternalStore } from 'react'
 import { Icon, Rosette } from './icons'
 
 export function Logo() {
@@ -21,23 +21,30 @@ export function Logo() {
     </Link>
   )
 }
+function subscribeToTheme(onChange: () => void) {
+  const observer = new MutationObserver(onChange)
+  observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
+  return () => observer.disconnect()
+}
+
 export function Header() {
   const pathname = usePathname()
+  return <Navigation key={pathname} pathname={pathname} />
+}
+
+function Navigation({ pathname }: { pathname: string }) {
   const [open, setOpen] = useState(false)
-  const [dark, setDark] = useState(false)
-  useEffect(() => {
-    setDark(document.documentElement.dataset.theme === 'dark')
-  }, [])
-  useEffect(() => {
-    setOpen(false)
-  }, [pathname])
+  const dark = useSyncExternalStore(
+    subscribeToTheme,
+    () => document.documentElement.dataset.theme === 'dark',
+    () => false,
+  )
   function toggle() {
     const next = !dark
     document.documentElement.dataset.theme = next ? 'dark' : 'light'
     try {
       localStorage.setItem('jalees-theme', next ? 'dark' : 'light')
     } catch {}
-    setDark(next)
   }
   const links = [
     ['/', 'الرئيسية'],

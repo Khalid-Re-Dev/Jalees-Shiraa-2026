@@ -1,8 +1,8 @@
 # Jalees — Shiraa 2026
-Arabic educational platform for guided literary dialogue. This is a standalone Next.js import candidate, not a verified release.
+Arabic educational platform for guided literary dialogue. The standalone Next.js application has a verified local production build. See docs/STATUS.md for the checks and deployment status.
 
 ## Local setup
-Use a Node/pnpm version compatible with package.json. Run `pnpm install` (generate a fresh lockfile), `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm build`. Use `pnpm dev` locally. Review and commit the generated lockfile before using frozen installs. Original lockfile is not copied because dependency graph changed.
+Use Node.js 24.22.3 and pnpm 10.34.9 to reproduce the verified build. Run `pnpm install --frozen-lockfile`, `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm build`. Use `pnpm dev` locally.
 
 ## Render (after successful build)
 Static Site, root `.`, build `pnpm install --frozen-lockfile && pnpm build`, publish `out`. Configure matching Node/pnpm versions. No SPA catch-all rewrite; Next.js exports route directories. Verify direct routes and live URL.

@@ -1,6 +1,7 @@
 {
   "name": "jalees-shiraa-2026",
   "private": true,
+  "packageManager": "pnpm@10.34.9",
   "version": "0.1.0",
   "type": "module",
   "scripts": {
