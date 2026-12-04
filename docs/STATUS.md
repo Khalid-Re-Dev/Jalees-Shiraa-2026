@@ -48,3 +48,7 @@ The historical mobile LCP element was the hero. Its observed render delay (1053 
 Production verification: pinned Node 24.22.3 and pnpm 10.34.9, frozen offline install, typecheck, lint, 15 tests, and all 14 static generation steps passed. Chrome verified RTL, theme persistence, keyboard selection, mobile navigation, and normal/reduced motion. The rotated sample card caused the landing page to exceed the mobile viewport; clipping its section reduced the measured scroll width from 391 to 390 at a 390px viewport in both themes. No console errors or failed HTTP assets in the two-page checks at 390 and 1349. All four character selection screenshots matched the reference captures. Landing height stayed at 4168/6983px, with mean absolute per-channel differences below 0.2/255 across the overlapping screenshot area.
 
 The mobile blocking-time target remains open. Profile the framework work on a dedicated runner before changing navigation behavior or approved animations. Deployment and live performance require independent verification.
+
+## AI-01 adaptive retrieval and validation
+
+Added the isolated server module, offline index compiler, synthetic HTTP benchmark and CI checks. See AI-ARCHITECTURE.md and AI-EVALUATION.md for integration and release gates. Verified 22 tests, lint, strict typecheck, 14 static generation steps and headless Chrome landing/selection smoke checks on the local export. The service has no live deployment. Provider latency, approved-corpus retrieval quality and educator review remain open.
