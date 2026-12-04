@@ -2,8 +2,16 @@
 
 /* IBM Plex Sans Arabic is bundled via Fontsource in layout.tsx. */
 
+@font-face {
+  font-family: 'Jalees Fallback';
+  src: local('Arial');
+  ascent-override: 108.5%;
+  descent-override: 41.5%;
+  line-gap-override: 0%;
+}
+
 @theme inline {
-  --font-sans: 'IBM Plex Sans Arabic', sans-serif;
+  --font-sans: var(--jalees-arabic), 'IBM Plex Sans Arabic', 'Jalees Fallback', sans-serif;
   --color-brand: #f1661f;
 }
 :root {
@@ -49,7 +57,7 @@
     scroll-padding-top: 24px;
   }
   body {
-    font-family: 'IBM Plex Sans Arabic', sans-serif;
+    font-family: var(--jalees-arabic), 'IBM Plex Sans Arabic', 'Jalees Fallback', sans-serif;
   }
   button,
   a,
@@ -163,6 +171,7 @@
   }
 }
 .hero-art {
+  background-color: #f1e8d8;
   -webkit-mask-image: radial-gradient(ellipse, #000 49%, transparent 74%);
   mask-image: radial-gradient(ellipse, #000 49%, transparent 74%);
 }
