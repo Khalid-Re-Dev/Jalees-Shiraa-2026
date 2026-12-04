@@ -19,3 +19,15 @@ The build is ready for static hosting. Render deployment and visual comparison a
 - Restored WebP decodes as 1000 × 1000 RGBA; no Git LFS pointers in candidate.
 - npm registry lookup failed with EAI_AGAIN. Dependency installation, full typecheck, lint, production build, visual comparison and deployment NOT RUN.
 - GitHub main stayed at 621bebd244585d9e8397d7ce22863c62fc6510e5 with README.md only after 403 responses. Candidate not uploaded.
+
+## Final visual, interaction and performance QA
+
+Base commit 1e695a1. Compared both supplied landing references at 1349 × 4168 against full-page Chrome captures at a 1349 × 768 viewport. Section heights, header, footer, mentor grid and artwork placement align. Restored the masked parchment background behind the transparent hero and retained the original artwork. The delivered WebP weighs 211,958 bytes (original 760,128). Minor glyph rasterization and floating-note differences remain. The references only show the landing page.
+
+Captured the landing and selection pages in both themes at widths 1349 and 390. Tested theme persistence, mobile navigation, direct refresh, keyboard selection and continuation notice. With normal motion, notes animate and cards lift 22px and scale to 1.04 on hover. With reduced motion, neither effect runs. The mobile landing page measured 391 CSS pixels of scroll width at 390. No page errors, console errors or failed asset responses were recorded in the final two-page checks. Fixed confirmed 404s from mismatched nested and flat RSC segment names in the Windows export.
+
+Production checks on Node 24.22.3 and pnpm 10.34.9 passed (strict TypeScript, ESLint, 15/15 tests and 14/14 static generation steps). CI runs frozen installation and verifies the output on Ubuntu. A registry audit returned zero advisories across 434 dependency entries. Reviewed the tracked file inventory and scanned locally available history for common credential signatures. No matching secrets or student data files were identified.
+
+Lighthouse 13.7.0, one simulated cold navigation per device on the landing page, Chrome over local HTTP without transfer compression. Mobile performance 45, LCP 4.854 s, CLS 0.0034. Desktop performance 68, LCP 1.106 s, CLS 0.2757. Mobile blocking time was 2170 ms. The desktop report attributed the largest layout shift to font loading. Performance acceptance remains open. Production field metrics and a deployed Render build are pending.
+
+Render Static Site uses the repository root, .node-version (24.22.3), pnpm 10.34.9, build command `pnpm install --frozen-lockfile && pnpm build` and publish directory `out`. Preserve directory routes with no SPA fallback.

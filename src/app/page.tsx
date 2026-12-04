@@ -80,7 +80,7 @@ export default function HomePage() {
               className="absolute top-[13%] right-[8%] size-80 rounded-full border border-[var(--line)] md:size-[390px]"
             />
             <Image
-              src="/images/majlis-art.webp"
+              src="/images/majlis-hero.webp"
               width={1000}
               height={1000}
               unoptimized

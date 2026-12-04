@@ -163,6 +163,7 @@
   }
 }
 .hero-art {
+  background-color: #f1e8d8;
   -webkit-mask-image: radial-gradient(ellipse, #000 49%, transparent 74%);
   mask-image: radial-gradient(ellipse, #000 49%, transparent 74%);
 }
