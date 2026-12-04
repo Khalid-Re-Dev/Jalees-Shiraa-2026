@@ -1,7 +1,7 @@
 import Image from 'next/image'
 import Link from 'next/link'
 import { Icon, Rosette } from '@/components/jalees/icons'
-import { Logo } from '@/components/jalees/shell'
+import { Logo } from '@/components/jalees/logo'
 import { mentors, profiles } from '@/lib/jalees/catalog'
 import { idOf } from '@/lib/jalees/learning'
 
@@ -43,7 +43,7 @@ export default function HomePage() {
               اكتشف جمال النصوص العربية في مجلسٍ يسألك، ويصغي إليك، ويأخذ بيدك لتصل إلى المعنى بنفسك.
             </p>
             <div className="mt-8 flex flex-wrap items-center gap-4">
-              <Link href="/majlis" className="primary-button min-h-[54px] px-6! text-[15px]!">
+              <Link prefetch={false} href="/majlis" className="primary-button min-h-[54px] px-6! text-[15px]!">
                 ابدأ مجلسك الأول <Icon name="arrow" className="mr-3 size-5" />
               </Link>
               <a
@@ -79,16 +79,19 @@ export default function HomePage() {
               aria-hidden="true"
               className="absolute top-[13%] right-[8%] size-80 rounded-full border border-[var(--line)] md:size-[390px]"
             />
-            <Image
-              src="/images/majlis-hero.webp"
-              width={1000}
-              height={1000}
-              unoptimized
-              priority
-              sizes="(max-width: 767px) 92vw, 48vw"
-              alt="تصوّر فني لمجلس يجمع علماء التراث العربي وكتابًا مفتوحًا، وليس صورًا تاريخية للشخصيات"
-              className="hero-art relative aspect-square w-full object-contain mix-blend-multiply dark-art"
-            />
+            <picture className="contents">
+              <source srcSet="/images/majlis-hero-480.webp 480w, /images/majlis-hero-720.webp 720w, /images/majlis-hero.webp 1000w" sizes="(max-width: 767px) calc(100vw - 48px), (max-width: 1280px) calc(50vw - 40px), 590px" />
+              <Image
+                src="/images/majlis-hero.webp"
+                width={1000}
+                height={1000}
+                unoptimized
+                loading="eager"
+                fetchPriority="high"
+                alt="تصوّر فني لمجلس يجمع علماء التراث العربي وكتابًا مفتوحًا، وليس صورًا تاريخية للشخصيات"
+                className="hero-art relative aspect-square w-full object-contain mix-blend-multiply dark-art"
+              />
+            </picture>
             <div className="hero-note absolute top-[17%] -right-1 flex max-w-[205px] items-center gap-3 rounded-xl border border-[var(--line)] bg-[var(--panel)] px-4 py-3 shadow-[0_8px_32px_#06333d0a] sm:right-0">
               <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-[var(--primary-soft)] text-[var(--accent-text)]">
                 <Icon name="chat" className="size-4" />
@@ -208,7 +211,7 @@ export default function HomePage() {
               لن تسمع «إجابة خاطئة، حاول مجددًا». ستجد تلميحًا يقرّبك، وسؤالًا يدعوك إلى النظر من زاوية
               أخرى. فالأدب يتّسع لأكثر من قراءة.
             </p>
-            <Link
+            <Link prefetch={false}
               href="/majlis"
               className="mt-8 inline-flex items-center gap-4 text-sm text-[#f9c16b]"
             >
@@ -264,7 +267,7 @@ export default function HomePage() {
           </div>
           <div className="grid gap-5 md:grid-cols-3">
             {mentors.map((mentor) => (
-              <Link
+              <Link prefetch={false}
                 href={
                   profiles.find((p) => idOf(p.mentor) === mentor.id)?.slug
                     ? `/mentors/${profiles.find((p) => idOf(p.mentor) === mentor.id)!.slug}`
@@ -301,7 +304,7 @@ export default function HomePage() {
           </p>
         </div>
       </section>
-      <section className="relative z-30 bg-[var(--surface)] px-6 py-20">
+      <section className="relative z-30 overflow-x-clip bg-[var(--surface)] px-6 py-20">
         <div className="mx-auto grid max-w-[1050px] items-center gap-14 md:grid-cols-2">
           <div className="relative mx-auto w-full max-w-[420px] rotate-[-3deg] rounded-2xl border border-[var(--line)] bg-[var(--panel)] p-7 shadow-[0_12px_45px_#06333d08]">
             <div className="flex items-center justify-between">
@@ -343,7 +346,7 @@ export default function HomePage() {
               بطاقة تجمع ما اكتشفته، والأدلة التي استندت إليها، وما يمكنك تطويره. لتعرف كيف تفكّر، لا
               ما الذي تحفظه.
             </p>
-            <Link
+            <Link prefetch={false}
               href="/majlis"
               className="mt-7 inline-flex items-center gap-3 text-sm font-medium"
             >
@@ -362,7 +365,7 @@ export default function HomePage() {
         <p className="mt-4 text-sm leading-7 text-[var(--muted)]">
           ابدأ بسؤال، ودع فضولك يقود بقيّة الرحلة.
         </p>
-        <Link href="/majlis" className="primary-button mt-8 min-h-13 px-7!">
+        <Link prefetch={false} href="/majlis" className="primary-button mt-8 min-h-13 px-7!">
           ابدأ مجلسك الآن <Icon name="arrow" />
         </Link>
         <p className="mt-4 text-[10px] text-[var(--muted)]">

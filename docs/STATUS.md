@@ -31,3 +31,20 @@ Production checks on Node 24.22.3 and pnpm 10.34.9 passed (strict TypeScript, ES
 Lighthouse 13.7.0, one simulated cold navigation per device on the landing page, Chrome over local HTTP without transfer compression. Mobile performance 45, LCP 4.854 s, CLS 0.0034. Desktop performance 68, LCP 1.106 s, CLS 0.2757. Mobile blocking time was 2170 ms. The desktop report attributed the largest layout shift to font loading. Performance acceptance remains open. Production field metrics and a deployed Render build are pending.
 
 Render Static Site uses the repository root, .node-version (24.22.3), pnpm 10.34.9, build command `pnpm install --frozen-lockfile && pnpm build` and publish directory `out`. Preserve directory routes with no SPA fallback.
+
+## Phase 04 performance verification
+
+Baseline tree efe21d1, static export served locally by Python without transfer compression. Three fresh Chrome sessions per profile and revision, Lighthouse simulated throttling. Each column is an independent median. Historical one-run desktop CLS (0.2757) did not reproduce consistently.
+
+| Build | Profile | Score | LCP (s) | CLS | TBT (ms) |
+| --- | --- | ---: | ---: | ---: | ---: |
+| before | mobile | 62 | 3.340 | 0.0034 | 1702 |
+| final | mobile | 59 | 4.793 | 0.0000 | 1083 |
+| before | desktop | 85 | 1.007 | 0.0030 | 296 |
+| final | desktop | 97 | 1.006 | 0.0000 | 115 |
+
+The historical mobile LCP element was the hero. Its observed render delay (1053 ms) exceeded resource transfer (51 ms). The responsive 720px candidate transfers 118 KB on the simulated phone versus 212 KB. The desktop default retains the existing 1000px asset. Local Arabic font preloads and fallback ascent/descent overrides preserve the Fontsource typeface. Routing prefetch had fetched a 143 KB chunk on landing before navigation. Disabling speculative links and separating the interactive header from the static footer removed that request from the cold-load waterfall. React/Next runtime evaluation, layout and long tasks remain on the main thread. Trace attribution does not cleanly separate hydration from other framework work. The selection page retains its Motion spring behavior.
+
+Production verification: pinned Node 24.22.3 and pnpm 10.34.9, frozen offline install, typecheck, lint, 15 tests, and all 14 static generation steps passed. Chrome verified RTL, theme persistence, keyboard selection, mobile navigation, and normal/reduced motion. The rotated sample card caused the landing page to exceed the mobile viewport; clipping its section reduced the measured scroll width from 391 to 390 at a 390px viewport in both themes. No console errors or failed HTTP assets in the two-page checks at 390 and 1349. All four character selection screenshots matched the reference captures. Landing height stayed at 4168/6983px, with mean absolute per-channel differences below 0.2/255 across the overlapping screenshot area.
+
+The mobile blocking-time target remains open. Profile the framework work on a dedicated runner before changing navigation behavior or approved animations. Deployment and live performance require independent verification.
