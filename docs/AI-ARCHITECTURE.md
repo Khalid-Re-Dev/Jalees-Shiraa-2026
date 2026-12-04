@@ -1,4 +1,33 @@
-# AI-01 · Adaptive retrieval and validation
+# AI-01B · Internal literary dialogue service
+
+The static export is independent of the Fastify process. The backend runs with Node 24.22.3 and strict TypeScript. The original .mjs entry points delegate to the typed compiler, BM25 index, pipeline and HTTP harness. The new routes use the same quota, session lock, cancellation, replay ledger, retrieval cache and metrics. The application owns the mode and educational state. See [policies](AI-POLICIES.md) and [knowledge intake](AI-KNOWLEDGE.md).
+
+## Running a synthetic session
+
+From the repository root in PowerShell, use a local working directory and a freshly generated bearer. This example starts a mock-only listener on 127.0.0.1:3101. Both modes are available to the single internal tester. Restarting clears sessions and quotas.
+
+~~~powershell
+pnpm install --frozen-lockfile
+New-Item -ItemType Directory -Force .tmp | Out-Null
+node server/ai/compile.mjs tests/ai-fixtures .tmp/fixture-index.json
+$env:AI_INTERNAL_TEST='true'
+$env:AI_INTERNAL_TOKEN=(node -p "require('node:crypto').randomBytes(32).toString('hex')")
+$env:AI_INDEX='.tmp/fixture-index.json'
+$env:AI_PROVIDER='mock'
+node server/ai/app.ts
+~~~
+
+POST /internal/ai/general or /internal/ai/majlis with an Authorization bearer and application/json. A first request can use `{"id":"first","revision":0,"op":"message","text":"النهر"}`. The response supplies the next revision, text, kind, stage and any validated source and quote. Repeat the identical request to replay the committed response. The general and educational routes maintain independent revisions. The HTTP response is private and non-cacheable. See .env.example for the disabled startup configuration.
+
+## Provider and budgets
+
+The adapter boundary accepts messages, a completion-token ceiling and an abort signal. The Groq adapter pins HTTPS to api.groq.com, forbids redirects and retries, uses JSON object mode, rejects truncated completions, and bounds response transport at 65,536 bytes. Live mode requires all explicit gates in configuredProvider, an internal credential and the reviewed model ID. CI and test configurations reject live selection. Production startup is blocked.
+
+The selected model is `llama-3.1-8b-instant`. Groq documents 131,072 tokens of context and a maximum of 131,072 output tokens subject to shared context. The application requests at most 512 completion tokens with `max_completion_tokens`. It counts the system and user content with the Llama 3.1 BPE vocabulary plus a 64-token reserve for the two-message chat template. Input is capped at 4,096 estimated tokens. Byte ceilings apply separately to the HTTP body (16,384), serialized input including allowance (16,384), retrieved excerpts (1,400) and returned completion content (4,096). Returned usage is recorded separately from estimates. Local template estimates and mock timing require live calibration under separate authorization.
+
+[Groq model card](https://console.groq.com/docs/model/llama-3.1-8b-instant) · [Groq chat API](https://console.groq.com/docs/api-reference) · [Meta Llama 3.1 message framing](https://www.llama.com/docs/model-cards-and-prompt-formats/llama3_1/)
+
+## Original ARVP interface and baseline behavior
 
 The server module adds a source-selection dialogue turn to Jalees. The student sees an authored Arabic stage question and, when supported, an exact reviewed passage. The model selects evidence. Restricting its output to a selection and proposed stage makes local grounding checks possible at low cost. This first implementation supports the four custom-text stages. Mentor-specific dialogue, hints, explanations and grading remain with their existing application flows.
 

@@ -1,4 +1,31 @@
-# AI-01 · Evaluation and release criteria
+# AI-01B · Evaluation and release criteria
+
+## Internal foundation results
+
+On Windows with Node 24.22.3 and pnpm 10.34.9, 33 tests passed including all 22 original tests. The 11 new cases exercise both Fastify routes, internal access, invalid client-controlled state, Arabic follow-ups, prompt injection, source scopes, verbatim quotations, original generated Arabic, premature disclosure, progressive help, stage transitions, ownership, independent byte/token limits, provider failure and shared quota exhaustion. A fetch double verifies the Groq HTTP envelope, usage, truncated output, upstream 429 and 5xx. CI uses deterministic local doubles only.
+
+Both synthetic benchmarks use the same three fixtures, 20 fresh processes, 20 first requests and 100 warm requests. Each response is checked for the expected source. Elapsed values below are nearest-rank p95 in milliseconds. Cold HTTP starts after the server is listening. Process startup includes tokenizer initialization for Fastify.
+
+| Synthetic route | Process start through first reply | Cold HTTP | Warm HTTP | Cold local pipeline | Warm local pipeline | Cold / warm cache hits |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| Retained ARVP HTTP harness | 448.301 | 28.610 | 6.119 | 5.394 | 1.172 | 0/20 · 100/100 |
+| Fastify general explanation | 3481.933 | 74.636 | 13.194 | 22.911 | 6.164 | 0/20 · 100/100 |
+
+The benchmark used one mock completion per supported message. The Fastify warm provider-wait p95 was 0.411 ms. This measures an in-process function. Actual Groq latency, billed tokens, Arabic dialogue quality, rate limits for a specific account and agreement of estimated tokens with live provider usage remain unmeasured. The real verifier can reject answers the deterministic mock accepts. Fixtures cannot establish educational validity or effectiveness against arbitrary injection.
+
+Run from the repository root:
+
+~~~sh
+pnpm install --frozen-lockfile
+pnpm typecheck
+pnpm lint
+pnpm test
+node scripts/bench-arvp.mjs
+node scripts/bench-arvp.mjs --fastify
+pnpm build
+~~~
+
+## Historical AI-01 evaluation
 
 ## Recorded local HTTP benchmark
 

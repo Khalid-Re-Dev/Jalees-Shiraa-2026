@@ -8,11 +8,22 @@ import { compile } from '../server/ai/compile.mjs'
 import { loadIndex } from '../server/ai/retrieval.mjs'
 import { fixtureDir, fixtureServer, message } from '../tests/ai-support.mjs'
 
-if (process.argv[2]) {
+const fastify = process.argv.includes('--fastify')
+if (process.argv[2] && process.argv[2] !== '--fastify') {
   const events = []
-  const server = fixtureServer(loadIndex(process.argv[2]), m => events.push(m))
-  server.listen(0,'127.0.0.1', () => process.send(server.address().port))
-  process.once('message', () => { process.send(events); server.close(); process.disconnect() })
+  if (fastify) {
+    const {internalApp} = await import('../server/ai/app.ts')
+    const {mockProvider} = await import('../server/ai/providers.ts')
+    const app = internalApp({index:loadIndex(process.argv[2]),token:'fixture'.repeat(5),lesson:'sample',mentor:'al-jurjani',
+      provider:mockProvider, metrics:m=>events.push(m)})
+    await app.listen({port:0,host:'127.0.0.1'})
+    process.send(app.server.address().port)
+    process.once('message',async()=>{process.send(events);await app.close();process.disconnect()})
+  } else {
+    const server = fixtureServer(loadIndex(process.argv[2]), m => events.push(m))
+    server.listen(0,'127.0.0.1', () => process.send(server.address().port))
+    process.once('message', () => { process.send(events); server.close(); process.disconnect() })
+  }
 } else {
   const dir = await mkdtemp(join(tmpdir(),'arvp-bench-'))
   const path = join(dir,'index.json')
@@ -22,13 +33,13 @@ if (process.argv[2]) {
     await compile(fixtureDir,path)
     for (let i=0; i<20; i++) {
       const start = performance.now()
-      const child = fork(fileURLToPath(import.meta.url),[path],{stdio:['ignore','ignore','inherit','ipc']})
+      const child = fork(fileURLToPath(import.meta.url),[path,...(fastify ? ['--fastify'] : [])],{stdio:['ignore','ignore','inherit','ipc']})
       try {
-        const [port] = await once(child,'message',{ signal:AbortSignal.timeout(10000) })
+        const [port] = await once(child,'message',{ signal:AbortSignal.timeout(fastify ? 30000 : 10000) })
         for (let j=0; j<=5; j++) {
           const sent = performance.now()
-          const response = await fetch('http://127.0.0.1:' + port + '/v1/message',{
-            method:'POST', headers:{authorization:'Bearer fixture','content-type':'application/json'},
+          const response = await fetch('http://127.0.0.1:' + port + (fastify ? '/internal/ai/general' : '/v1/message'),{
+            method:'POST', headers:{authorization:'Bearer '+(fastify ? 'fixture'.repeat(5) : 'fixture'),'content-type':'application/json'},
             body:JSON.stringify(message(j)), signal:AbortSignal.timeout(6000) })
           if ((await response.json()).source !== 'river') throw Error('Benchmark correctness failure')
           const end = performance.now()
@@ -48,7 +59,7 @@ if (process.argv[2]) {
           'calls','inputUnits','outputUnits'].map(k => [k,p95(events.map(m=>m[k]))])),
         hitRate:events.filter(m=>m.cacheHit).length/events.length }
     }
-    const results = { provider:'in-process mock', node:process.version, startupThroughFirstReplyP95:p95(startup),
+    const results = { transport:fastify ? 'Fastify' : 'legacy HTTP',provider:'in-process mock', node:process.version, startupThroughFirstReplyP95:p95(startup),
       cold:summary(cold,coldEvents),warm:summary(warm,warmEvents) }
     console.log(JSON.stringify(results,null,2))
     if (results.warm.p95.local >= 150 || results.cold.p95.local >= 150 || results.warm.p95.calls !== 1)

@@ -61,3 +61,15 @@ export const customStages: Stage[] = [
     explanation: 'تختلف الاستجابات الجمالية، وتقوى القراءة حين تبيّن الصلة بين الأثر والتعبير.',
   },
 ]
+
+export function canUseHint(
+  help: number,
+  attempts: number,
+  goal: 'explore' | 'practice',
+  assistance: 'guided' | 'independent',
+) {
+  if (help >= 3) return false
+  const requiredAttempts =
+    assistance === 'independent' ? help + 1 : Math.max(help, goal === 'practice' ? 1 : 0)
+  return attempts >= requiredAttempts
+}

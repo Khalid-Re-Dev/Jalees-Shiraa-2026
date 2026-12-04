@@ -13,17 +13,7 @@ export function sessionQuestion(
   const lens = profile?.stageQuestions?.[index]?.[level]
   return `${base.question}${lens ? `\n\nمن زاوية جليسك: ${lens}` : ''}${goal === 'practice' ? '\nصغ دعوى محددة، ثم بيّن كيف يسندها شاهدك.' : ''}`
 }
-export function canUseHint(
-  help: number,
-  attempts: number,
-  goal: 'explore' | 'practice',
-  assistance: 'guided' | 'independent',
-) {
-  if (help >= 3) return false
-  const requiredAttempts =
-    assistance === 'independent' ? help + 1 : Math.max(help, goal === 'practice' ? 1 : 0)
-  return attempts >= requiredAttempts
-}
+export { canUseHint } from './education'
 export function evaluateInContext(answer: Answer, text: string, stage: number, guide?: StudyGuide) {
   const known = guide?.misconceptions?.find(
     (m) => m.stage === stage && normalize(answer.response).includes(normalize(m.phrase)),

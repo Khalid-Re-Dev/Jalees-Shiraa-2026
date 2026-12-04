@@ -52,3 +52,9 @@ The mobile blocking-time target remains open. Profile the framework work on a de
 ## AI-01 adaptive retrieval and validation
 
 Added the isolated server module, offline index compiler, synthetic HTTP benchmark and CI checks. See AI-ARCHITECTURE.md and AI-EVALUATION.md for integration and release gates. Verified 22 tests, lint, strict typecheck, 14 static generation steps and headless Chrome landing/selection smoke checks on the local export. The service has no live deployment. Provider latency, approved-corpus retrieval quality and educator review remain open.
+
+## AI-01B internal Fastify foundation
+
+The typed ARVP modules retain their original entry points. Two internal routes add grounded Arabic generation and application-owned guidance using the same retrieval, replay, cancellation, metrics and quotas. See AI-ARCHITECTURE.md, AI-POLICIES.md, AI-KNOWLEDGE.md and AI-EVALUATION.md. No public endpoint or approved curriculum was added.
+
+Local checks on Node 24.22.3 passed strict type checking, lint, 33 tests, both synthetic benchmarks, all 14 static build steps and Chrome desktop/mobile RTL navigation, theme and mentor-selection checks. The browser check used the actual loaded font family from the static export. Real-provider benchmarks, tokenizer usage calibration, educator review and rights-cleared knowledge remain open. Live access is disabled by default.
