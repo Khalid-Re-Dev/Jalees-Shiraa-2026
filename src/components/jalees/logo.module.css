@@ -1,0 +1,9 @@
+.light, .dark {
+  width: 112px;
+  height: 44px;
+  object-fit: contain;
+}
+.light { display: block; }
+.dark { display: none; }
+:global(html[data-theme='dark']) .light { display: none; }
+:global(html[data-theme='dark']) .dark { display: block; }

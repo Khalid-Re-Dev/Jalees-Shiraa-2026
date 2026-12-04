@@ -1,19 +1,16 @@
+import Image from 'next/image'
 import Link from 'next/link'
-import { Icon } from './icons'
+import styles from './logo.module.css'
 
 export function Logo() {
   return (
     <Link
       href="/"
       aria-label="جليس، الصفحة الرئيسية"
-      className="flex items-center gap-2.5 text-[var(--ink)]"
+      className="inline-flex shrink-0 items-center"
     >
-      <span className="flex size-10 items-center justify-center rounded-xl bg-[var(--primary)] text-white">
-        <Icon name="book" className="size-6" />
-      </span>
-      <span className="text-[37px] leading-none font-bold tracking-[-2px]">
-        جليس<span className="text-[var(--accent-text)]">.</span>
-      </span>
+      <Image src="/brand/jalees-logo-teal.svg" width={112} height={44} alt="" unoptimized className={styles.light} />
+      <Image src="/brand/jalees-logo-orange.svg" width={112} height={44} alt="" unoptimized className={styles.dark} />
     </Link>
   )
 }
