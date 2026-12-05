@@ -253,7 +253,13 @@ try{
   page.on('request',r=>{if(new URL(r.url()).pathname.startsWith('/__jalees'))qaRequests++})
   await page.goto(publicOrigin+'/assistant/?staging=1')
   await page.getByText(/معاينة محلية ببيانات اصطناعية وردود معدّة/).waitFor()
+  // The public preview intentionally answers only its two exact scripted prompts.
+  // A dynamic QA prompt must remain unsupported at a non-staging origin.
   await page.getByLabel('سؤالك الأدبي').fill('ما معنى النهر في المشهد؟')
+  await page.getByRole('button',{name:'إرسال'}).click()
+  await page.getByText('هذه معاينة محلية لواجهة المحادثة، ولا تولّد إجابات جديدة. اختر أحد السؤالين التجريبيين لاختبار عرض الشاهد.',{exact:true}).waitFor()
+  assert.equal(await page.getByText('الشاهد التجريبي',{exact:true}).count(),0)
+  await page.getByLabel('سؤالك الأدبي').fill('ما الذي توحي به حركة النهر في هذا المشهد؟')
   await page.getByRole('button',{name:'إرسال'}).click()
   await page.getByText('الشاهد التجريبي',{exact:true}).waitFor()
   await page.goto(publicOrigin+'/majlis/?local=1')
