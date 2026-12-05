@@ -192,3 +192,6 @@ AI-06D.4 runtime checkpoint 91119a4: 102/102 tests; Production QA 47579259863, P
 
 ## AI-06D — final lifecycle candidate
 Prior 3aceb33 CI 3/3 passed. Added fail-closed open acknowledgement quarantine and explicit reset/relogin recovery, general and guided UI notices and fault injection. No exactly-once guarantee across new scopes, no cloud migration. CI pending. STG operational preflight remains separate.
+
+## AI-06D final lifecycle verification
+Runtime d26c70c CI passed 3/3, 102/102 tests, account browser five markers. Unknown creation acknowledgement guarded in live scope only. Cloud data clean, executor NOLOGIN and Free verified; Render both deployments unchanged. Staging auto deploy still enabled and HTTP health path empty; settings not patchable through available connector. Backup/restore and spend guard review, secret rotation and real cloud browser acceptance remain. See [AI-06E release preflight](AI-06E-RELEASE-PREFLIGHT.md). No paid resources or deployment.
