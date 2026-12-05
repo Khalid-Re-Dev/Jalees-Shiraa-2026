@@ -82,3 +82,7 @@ AI-03B initial CI failed on attached Arabic preposition retrieval. Corrected lex
 AI-03B live pilot on ee3bc03: user reported 54/54 offline checks and 4/7 live validated replies. Three 502 responses after one model call require diagnosis. Added bounded rejection metrics and explicit format instructions without relaxing checks. Re-run CI and live suite before UX-03 approval.
 
 AI-03C initial CI on 0d7eddf failed typecheck due to structural narrowing of SyntaxError before Failure in diagnostic selection. Reordered the classification; unchanged validation, provider bounds and HTTP response contract. Fresh CI and local live suite required.
+
+## UX-03 — local assistant transport
+
+User reported 57/57 tests and 7/7 validated live synthetic domains on e415d50. Added a separate loopback-only local host with restricted synthetic prompt allowlist, per-launch browser access, shared ARVP pipeline and UI transport. Static preview remains offline, no public credentials or deployment. Fresh CI and actual local browser/live checks pending.

@@ -1,35 +1,68 @@
 'use client'
 
 import Link from 'next/link'
-import { useEffect, useReducer, useRef, useState } from 'react'
+import { useEffect, useReducer, useRef, useState, useSyncExternalStore } from 'react'
 import { Mascot } from './mascot'
 import { Icon } from './icons'
 import { mascotFor } from '@/lib/jalees/mascot-state'
 import { previewFailurePrompt, previewLimit, previewMaxTurns, previewPrompts, previewReducer, previewResponse } from '@/lib/jalees/assistant-preview'
+import { allowedLocalPrompt, decodeLocalReply, decodeSession, localFollowup, localOrigin, localPrompts, localRequest } from '@/lib/jalees/local-assistant'
+import type { LocalSession } from '@/lib/jalees/local-assistant'
 import styles from './assistant-preview.module.css'
+
+const subscribe = () => () => {}
+const localSnapshot = () => window.location.origin===localOrigin && new URLSearchParams(window.location.search).get('local')==='1'
+const serverSnapshot = () => false
 
 export function AssistantPreview() {
   const [turns, dispatch] = useReducer(previewReducer, [])
   const [draft, setDraft] = useState('')
+  const local = useSyncExternalStore(subscribe,localSnapshot,serverSnapshot)
+  const [localSession,setLocalSession] = useState<LocalSession|null>(null)
+  const [localError,setLocalError] = useState(false)
+  const [resetting,setResetting] = useState(false)
+  const revision = turns.filter(t=>t.status==='accepted').length
+  useEffect(()=>{
+    if(!local) return
+    const controller=new AbortController()
+    void localRequest('status',undefined,controller.signal).then(decodeSession).then(value=>{
+      if(!controller.signal.aborted) setLocalSession(value)
+    }).catch(()=>{if(!controller.signal.aborted)setLocalError(true)})
+    return ()=>controller.abort()
+  },[local])
   const sequence = useRef(0)
   const scrollArea = useRef<HTMLDivElement>(null)
   const composer = useRef<HTMLTextAreaElement>(null)
   const last = turns.at(-1)
   const pending = last?.status === 'pending' ? last : undefined
   const full = turns.length >= previewMaxTurns
+  const needsReset = local && !!localSession && localSession.revision!==0
+  const unresolved = local && (last?.status==='failed' || last?.status==='cancelled')
+  const blocked = local && (!localSession || localError || resetting || needsReset || unresolved)
+  const localLabel=localSession?.mode==='groq'?'اختبار حي · Qwen':'اختبار محلي · مزود محاكى'
   const expression = mascotFor(pending ? 'sending' : last?.status === 'failed' ? 'provider_error' :
-    last?.status === 'accepted' && last.reply?.kind === 'explanation' ? 'accepted' : 'ready')
-  const status = pending ? 'يُحضّر الرد التجريبي…' : last?.status === 'failed' ? 'تعذّر الطلب التجريبي.' :
+    last?.status === 'accepted' && last.reply?.kind === 'explanation' ? 'accepted' :
+    last?.reply?.kind==='clarification'?'clarification':'ready')
+  const status = pending ? (local?'يسترجع المعرفة ويتحقق من الإجابة…':'يُحضّر الرد التجريبي…') : last?.status === 'failed' ? 'تعذّر إكمال الطلب.' :
     last?.status === 'cancelled' ? 'أُلغي الطلب.' : 'جاهز للتجربة.'
 
   useEffect(() => {
     if (!pending) return
+    if(local){
+      if(!localSession || localSession.revision!==0) return
+      const controller=new AbortController()
+      void localRequest('message',{epoch:localSession.epoch,id:pending.id,revision,text:pending.prompt},controller.signal)
+        .then(value=>decodeLocalReply(value,revision))
+        .then(reply=>{if(!controller.signal.aborted)dispatch({type:'complete',id:pending.id,attempt:pending.attempt,reply})})
+        .catch(()=>{if(!controller.signal.aborted)dispatch({type:'complete',id:pending.id,attempt:pending.attempt,reply:null})})
+      return ()=>controller.abort()
+    }
     const timer = window.setTimeout(() => {
       dispatch({ type: 'complete', id: pending.id, attempt: pending.attempt,
         reply: previewResponse(pending.prompt, pending.attempt) })
     }, 650)
     return () => window.clearTimeout(timer)
-  }, [pending])
+  }, [pending,local,localSession,revision])
   useEffect(() => {
     const area = scrollArea.current
     if (area) area.scrollTop = area.scrollHeight
@@ -37,10 +70,22 @@ export function AssistantPreview() {
 
   function send(text: string) {
     const prompt = text.trim()
-    if (!prompt || pending || full || prompt.length > previewLimit) return
-    dispatch({ type: 'send', id: String(++sequence.current), prompt })
+    if (!prompt || pending || full || blocked || prompt.length > previewLimit || (local && !allowedLocalPrompt(prompt))) return
+    dispatch({ type: 'send', id: local ? crypto.randomUUID() : String(++sequence.current), prompt })
     setDraft('')
     composer.current?.focus()
+  }
+
+  async function resetConversation(){
+    if(!local){dispatch({type:'reset'});setDraft('');composer.current?.focus();return}
+    if(!localSession || resetting || pending)return
+    setResetting(true)
+    try{
+      const value=decodeSession(await localRequest('reset',{epoch:localSession.epoch}))
+      setLocalSession(value);setLocalError(false);dispatch({type:'reset'});setDraft('')
+      composer.current?.focus()
+    }catch{setLocalError(true)}
+    finally{setResetting(false)}
   }
 
   return (
@@ -55,7 +100,9 @@ export function AssistantPreview() {
           <Icon name="book" /> اختر جليسك
         </Link>
       </div>
-      <p className={styles.notice}><Icon name="shield" /> معاينة محلية ببيانات اصطناعية وردود معدّة للاختبار. لا يوجد اتصال حي بالنموذج، ولا تُحفظ رسائلك أو تُرسل إلى خادم.</p>
+      <p className={styles.notice}><Icon name="shield" /> {local ? (localSession ? localLabel+' — تجربة خاصة للبالغين بأسئلة اصطناعية محددة فقط. لا تدخل بيانات شخصية أو بيانات طلاب.' : 'جارٍ التحقق من جلسة الاختبار المحلية…') : 'معاينة محلية ببيانات اصطناعية وردود معدّة للاختبار. لا يوجد اتصال حي بالنموذج، ولا تُحفظ رسائلك أو تُرسل إلى خادم.'}</p>
+      {local && localError && <p role="alert" className={styles.notice}>تعذّر الوصول إلى جلسة الاختبار. أعد تحميل الصفحة أو أعد تشغيل الخادم المحلي عند انتهاء الجلسة.</p>}
+      {needsReset && <p className={styles.notice}>توجد جلسة سابقة على الخادم. ابدأ محادثة جديدة قبل إرسال الأسئلة.</p>}
       <div className={styles.workspace}>
         <aside className={styles.sidebar} aria-label="خيارات المعاينة">
           <div className={styles.identity}>
@@ -65,16 +112,16 @@ export function AssistantPreview() {
           </div>
           <div className={styles.suggestions}>
             <h3>بدايات للتجربة</h3>
-            {previewPrompts.map(prompt => (
-              <button key={prompt} type="button" disabled={!!pending || full} onClick={() => send(prompt)}>
+            {(local?[...localPrompts,localFollowup]:previewPrompts).map(prompt => (
+              <button key={prompt} type="button" disabled={!!pending || full || blocked} onClick={() => send(prompt)}>
                 <Icon name="sparkle" /><span>{prompt}</span><Icon name="arrow" />
               </button>
             ))}
-            <button type="button" disabled={!!pending || full} onClick={() => send(previewFailurePrompt)}>
+            {!local && <button type="button" disabled={!!pending || full} onClick={() => send(previewFailurePrompt)}>
               <Icon name="shield" /><span>اختبار تعذّر الخدمة</span><Icon name="arrow" />
-            </button>
+            </button>}
           </div>
-          <p className={styles.small}>هذه المساحة للمراجعة البصرية فقط. المعرفة العلمية والسياسات الجديدة ما زالت قيد الاعتماد.</p>
+          <p className={styles.small}>{local?'المعرفة اصطناعية وليست موسوعة علمية معتمدة. اختر سؤالاً من القائمة.':'هذه المساحة للمراجعة البصرية فقط. المعرفة العلمية والسياسات الجديدة ما زالت قيد الاعتماد.'}</p>
         </aside>
         <section className={styles.chat} aria-label="المحادثة التجريبية">
           <header className={styles.chatHeader}>
@@ -82,8 +129,8 @@ export function AssistantPreview() {
               <Mascot expression={expression} className={styles.avatar} />
               <div><h2>رفيقك الأدبي</h2><p role="status">{status}</p></div>
             </div>
-            <button className="secondary-button" type="button" disabled={!turns.length}
-              onClick={() => { dispatch({ type: 'reset' }); setDraft(''); composer.current?.focus() }}>
+            <button className="secondary-button" type="button" disabled={local?(!localSession || resetting || !!pending):!turns.length}
+              onClick={()=>{void resetConversation()}}>
               <Icon name="trash" className="size-4" /> <span>محادثة جديدة</span>
             </button>
           </header>
@@ -104,7 +151,7 @@ export function AssistantPreview() {
                 <div className={styles.botMessage}>
                   <Icon name="chat" className={styles.messageIcon} />
                   <div className={styles.bubble}>
-                    <span className={styles.messageLabel}>مساعد جليس · تجريبي</span>
+                    <span className={styles.messageLabel}>مساعد جليس · {local?localLabel:'تجريبي'}</span>
                     {turn.status === 'pending' && <p className={styles.pending}>جارٍ تحضير الرد<span aria-hidden="true">…</span></p>}
                     {turn.status === 'accepted' && turn.reply && <>
                       <p>{turn.reply.text}</p>
@@ -115,7 +162,7 @@ export function AssistantPreview() {
                       </details>}
                     </>}
                     {(turn.status === 'failed' || turn.status === 'cancelled') && <>
-                      <p>{turn.status === 'failed' ? 'تعذّر إكمال الطلب في هذه المحاكاة. يمكنك إعادة المحاولة.' : 'أوقفت الطلب قبل اكتماله.'}</p>
+                      <p>{turn.status === 'failed' ? 'تعذّر إكمال الطلب. يمكنك إعادة المحاولة.' : 'أوقفت الطلب قبل اكتماله.'}</p>
                       {turn.id === last?.id && <button type="button" className="secondary-button" onClick={() => dispatch({ type: 'retry' })}>إعادة المحاولة</button>}
                     </>}
                   </div>
@@ -136,9 +183,9 @@ export function AssistantPreview() {
             <div className={styles.composerActions}>
               <span className={styles.small}>{draft.length} / {previewLimit}</span>
               {pending ? <button type="button" className="secondary-button" onClick={() => dispatch({ type: 'cancel' })}><Icon name="close" className="size-4" /> إيقاف</button>
-                : <button type="submit" className="primary-button" disabled={!draft.trim() || full}>إرسال <Icon name="arrow" className="size-4" /></button>}
+                : <button type="submit" className="primary-button" disabled={!draft.trim() || full || blocked || (local&&!allowedLocalPrompt(draft.trim()))}>إرسال <Icon name="arrow" className="size-4" /></button>}
             </div>
-            <p id="assistant-composer-note" className={styles.small}>{full ? 'ابدأ محادثة جديدة لمتابعة التجربة.' : 'معاينة غير متصلة بالذكاء الاصطناعي · لا تدخل بيانات شخصية.'}</p>
+            <p id="assistant-composer-note" className={styles.small}>{full ? 'ابدأ محادثة جديدة لمتابعة التجربة.' : local ? (unresolved?'أعد المحاولة أو ابدأ محادثة جديدة قبل إرسال سؤال آخر.':'اختر أحد الأسئلة الاصطناعية المحددة. لا تدخل بيانات شخصية.') : 'معاينة غير متصلة بالذكاء الاصطناعي · لا تدخل بيانات شخصية.'}</p>
           </form>
         </section>
       </div>

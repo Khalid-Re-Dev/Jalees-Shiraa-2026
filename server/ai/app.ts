@@ -15,15 +15,19 @@ const hash = (text:string) => createHash('sha256').update(text).digest()
 type Options = { index: ReturnType<typeof loadIndex>; token:string; provider:Provider; lesson:string; mentor:string;
   perMinute?:number; metrics?: (sample:Record<string,number|string|boolean|null>)=>void }
 
+export function createInternalPipeline(options: Pick<Options,'index'|'provider'|'perMinute'|'metrics'>) {
+  return createPipeline({...options, policy:({principal}) => ({allow:principal === 'internal-tester'}),
+    inputBudget:16384,inputTokens:4096,outputBudget:512,outputBytes:4096,
+    countTokens:text => Buffer.byteLength(text,'utf8')})
+}
+
 export function internalApp(options: Options) {
   if (!/^[\x21-\x7e]{32,256}$/.test(options.token)) throw Error('Internal bearer must contain 32–256 printable characters')
   const expected = hash(options.token)
   const app = Fastify({logger:false,bodyLimit:16384,requestTimeout:6000,connectionTimeout:8000,
     ajv:{customOptions:{removeAdditional:false,coerceTypes:false}}})
   const principal = 'internal-tester'
-  const handle = createPipeline({...options, policy:({principal:caller}) => ({allow:caller === principal}),
-    inputBudget:16384,inputTokens:4096,outputBudget:512,outputBytes:4096,
-    countTokens:text => Buffer.byteLength(text,'utf8')})
+  const handle = createInternalPipeline(options)
   app.addHook('onRequest',async (req,reply) => {
     reply.header('cache-control','private, no-store')
     const token = /^Bearer ([!-~]{32,256})$/.exec(req.headers.authorization ?? '')?.[1]
