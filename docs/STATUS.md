@@ -114,3 +114,7 @@ Explicit dynamic mock mode accepts novel synthetic questions through the authent
 ## AI-05A — guided Majlis and origin correction
 
 A loopback-only synthetic Majlis now has eight named educational stages with optional scaffolding, three host-selected mentor exercises and an event-based session summary. The four-stage prototype remains separate. All 24 authored draft records distinguish Jalees origin from supporting books; no draft was approved. See the [engine and migration notes](AI-05A-MAJLIS-ENGINE.md) and the updated [educator packet](AI-04D-EDUCATOR-REVIEW.md).
+
+## AI-05B — local integration checkpoint
+
+The local Majlis now integrates mentor and level selection, guided evidence-based conversation, a session transcript, reflection and an event-based summary. The pedagogical development diagnostic improved from 28/36 to 35/36. All 80 tests, strict typecheck, lint, audit, retrieval evaluation, two loopback benchmarks and production build passed on Node 24.22.3. Browser checks completed all three mentor sessions at two widths. All 24 real entries remain drafts. See the [integration report](AI-05B-INTEGRATED-EXPERIENCE.md) for limitations, release gates and the proposed commit plan.

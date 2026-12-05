@@ -1,12 +1,15 @@
 'use client'
 import { useEffect, useRef, useState } from 'react'
+import styles from './assistant-preview.module.css'
+import Link from 'next/link'
+import { mascotFor } from '@/lib/jalees/mascot-state'
 import { mentors } from '@/lib/jalees/catalog'
 import { localOrigin } from '@/lib/jalees/local-assistant'
 import { Mascot } from './mascot'
 import type { guidedSession, Action } from '../../../server/ai/guided-majlis'
 
 type View=ReturnType<ReturnType<typeof guidedSession>['snapshot']>
-type Status={epoch:string;current:View|null}
+type Status={epoch:string;current:View|null;objectives:Record<string,string>}
 const labels={rapport:'التعارف',prior:'المعرفة السابقة',observation:'الملاحظة',analysis:'التحليل',scaffold:'المساندة',inference:'الاستنتاج',feedback:'المراجعة',reflection:'التأمل'}
 async function request<T>(path:string,body?:object,signal?:AbortSignal):Promise<T>{
   if(location.origin!==localOrigin)throw Error('Local only')
@@ -15,8 +18,9 @@ async function request<T>(path:string,body?:object,signal?:AbortSignal):Promise<
   if(!r.ok)throw Error('Request rejected')
   return r.json()
 }
-export function GuidedQa({mentor}:{mentor?:string}){
+export function GuidedQa({mentor,onMode}:{mentor?:string;onMode:(mode:'public'|'setup'|'session')=>void}){
   const [status,setStatus]=useState<Status|null>(null)
+  const [level,setLevel]=useState<View['level']>('foundation')
   const [text,setText]=useState(''),[quote,setQuote]=useState('')
   const [error,setError]=useState(''),[busy,setBusy]=useState(false)
   const controller=useRef<AbortController|null>(null)
@@ -27,6 +31,7 @@ export function GuidedQa({mentor}:{mentor?:string}){
     void request<Status>('',undefined,c.signal).then(setStatus).catch(()=>{})
     return ()=>{c.abort();controller.current?.abort()}
   },[])
+  useEffect(()=>{onMode(!status?'public':status.current?'session':'setup')},[status,onMode])
   if(!status)return null
   const current=status.current
   async function run(path:string,body:object){
@@ -35,7 +40,7 @@ export function GuidedQa({mentor}:{mentor?:string}){
     setBusy(true);setError('')
     if(path==='/turn')setRetry(body)
     try{
-      if(path==='/reset')setStatus(await request<Status>(path,body,c.signal))
+      if(path==='/reset'){await request(path,body,c.signal);setStatus({...status,current:null})}
       else setStatus({...status,current:await request<View>(path,body,c.signal)})
       setRetry(null);setText('');setQuote('')
     }catch{setError('تعذّر تأكيد الطلب. أعد المحاولة أو حدّث حالة المجلس.')}
@@ -44,23 +49,48 @@ export function GuidedQa({mentor}:{mentor?:string}){
   function turn(action:Action){
     if(current && status)void run('/turn',{epoch:status.epoch,session:current.session,revision:current.revision,id:crypto.randomUUID(),action,text,evidence:quote})
   }
-  return <section aria-label="مجلس تدريبي محلي" className="mx-auto my-8 max-w-2xl rounded-xl border border-[var(--line)] bg-[var(--panel)] p-5 leading-8">
-    <h2 className="text-xl font-semibold">مجلس تدريبي محلي · محاكاة اصطناعية</h2>
-    <p>اختبار داخلي للبالغين. استخدم أمثلة اصطناعية فقط.</p>
-    {!current?<button className="primary-button" disabled={!mentor||busy} onClick={()=>run('/start',{epoch:status.epoch,mentor})}>ابدأ التمرين المحدد</button>:<>
-      <Mascot expression={busy?'thinking':current.complete?'happy':'curious'} className="size-16"/>
-      <p>{mentors.find(m=>m.id===current.mentor)?.name} · {labels[current.stage]} · {current.objective}</p>
-      {current.passage && <blockquote className="my-3 border-s-2 ps-4">{current.passage}</blockquote>}
-      <p role="status">{current.message} {current.prompt}</p>
-      {current.summary?<div><h3>ملخص المجلس</h3><p>المراحل المنجزة: {current.summary.completed.map(s=>labels[s]).join('، ')}</p>
-        <p>الشواهد: {current.summary.evidence.join(' · ')}</p><p>تلميحات مستخدمة: {current.summary.hintsUsed}</p>
-        <p>ملاحظتك: {current.summary.observations.observation}</p><p>خطوتك القادمة: {current.summary.observations.reflection}</p><p>{current.summary.practice}</p></div>:
-        current.stage==='rapport'?<button disabled={busy} className="primary-button" onClick={()=>turn('ready')}>أنا مستعد</button>:<fieldset disabled={busy||!!retry} className="grid gap-3">
-        <label>مشاركتي<textarea className="block w-full rounded border p-2" maxLength={1000} value={text} onChange={e=>setText(e.target.value)}/></label>
-        {current.passage && current.stage!=='reflection' && <label>شاهد من النص<input className="block w-full rounded border p-2" maxLength={500} value={quote} onChange={e=>setQuote(e.target.value)}/></label>}
-        <button className="primary-button" disabled={!text.trim()&&!quote.trim()} onClick={()=>turn('respond')}>أرسل المشاركة</button>
-        <button className="secondary-button" onClick={()=>turn('hint')}>تلميح</button></fieldset>}
-      <button disabled={busy} className="secondary-button mt-3" onClick={()=>run('/reset',{epoch:status.epoch,session:current.session,revision:current.revision})}>إعادة ضبط المجلس</button>
+  const name=mentors.find(m=>m.id===(current?.mentor??mentor))?.name
+  const last=current?.transcript.at(-1)
+  const expression=mascotFor(error?'provider_error':busy?'sending':last?.event??'ready')
+  const field='block w-full rounded-xl border border-[var(--line)] bg-[var(--paper)] p-3 text-[var(--ink)]'
+  return <section aria-label="مجلس تدريبي محلي" className="mx-auto my-8 max-w-5xl leading-8">
+    <p className={styles.notice}>محاكاة تعليمية محلية للبالغين · النصوص والتمارين اصطناعية. استخدم أمثلة تدريبية فقط.</p>
+    {!current?<div className={styles.sidebar}>
+      <h2 className="text-xl font-semibold">{name?'إعداد مجلس '+name:'اختر جليسك لبدء التمرين'}</h2>
+      {mentor && <><p className="my-3">{status.objectives[mentor]}</p>
+        <label>مستوى التمرين<select className={field} value={level} onChange={e=>setLevel(e.target.value==='advanced'?'advanced':'foundation')}>
+          <option value="foundation">تأسيسي · اقتراح قراءة</option><option value="advanced">متقدم · تعليل قراءة بديلة</option></select></label>
+        <button className="primary-button mt-4" disabled={busy} onClick={()=>run('/start',{epoch:status.epoch,mentor,level})}>ابدأ التمرين المحدد</button></>}
+    </div>:<>
+      <div className={styles.intro}><div><h1>مجلس {name}</h1><p>{current.objective}</p></div>
+        <Link href="/assistant/?local=1" className="secondary-button">العودة إلى المساعد المحلي</Link></div>
+      <div className={styles.workspace}><aside className={styles.sidebar}>
+        <h2 className="font-semibold">مسار المجلس</h2>
+        <ol className="my-3 grid gap-1">{Object.entries(labels).map(([id,label])=><li key={id} aria-current={current.stage===id?'step':undefined}
+          className={current.stage===id?'font-semibold text-[var(--accent-text)]':'text-[var(--muted)]'}>{label}{id==='scaffold'?' (عند الحاجة)':''}</li>)}</ol>
+        <p>{current.level==='advanced'?'المستوى المتقدم':'المستوى التأسيسي'}</p>
+      </aside><div className={styles.chat}>
+        <header className={styles.chatHeader}><div className={styles.chatIdentity}><Mascot expression={expression} className={styles.avatar}/>
+          <h2>{current.complete?'تمت الجلسة':labels[current.stage]}</h2></div><span role="status">{busy?'جارٍ معالجة المشاركة…':''}</span></header>
+        <div className="grid min-w-0 gap-4 p-5 [overflow-wrap:anywhere]">
+        {current.passage && <div><h3 className="text-sm text-[var(--muted)]">النص موضع القراءة</h3><blockquote className="rounded-xl border-s-2 border-[var(--primary)] bg-[var(--paper)] p-4 text-lg">{current.passage}</blockquote></div>}
+        {current.transcript.length>0 && <details><summary className="cursor-pointer font-semibold">سجل الحوار ({current.transcript.length})</summary>
+          <ol className="max-h-72 overflow-y-auto">{current.transcript.map((line,i)=><li key={i} className="border-b border-[var(--line)] py-3">
+            <p><b>الجليس · </b>{line.question}</p><p><b>مشاركتي · </b>{line.response}</p>{line.evidence && <p>شاهدك: {line.evidence}</p>}
+            {line.feedback && <p>{line.feedback}</p>}</li>)}</ol></details>}
+        <p aria-live="polite" className="font-semibold">{current.message} {current.prompt}</p>
+        {current.summary?<div><h3 className="text-xl font-semibold">ملخص المجلس</h3>
+          <p>المراحل المنجزة: {current.summary.completed.map(s=>labels[s]).join('، ')}</p>
+          <p>الشواهد: {current.summary.evidence.join(' · ')}</p><p>تلميحات مستخدمة: {current.summary.hintsUsed}</p>
+          {Object.entries(current.summary.observations).map(([stage,value])=><p key={stage}><b>{labels[stage as View['stage']]} · </b>{value}</p>)}
+          <p>{current.summary.practice}</p></div>:current.stage==='rapport'?
+          <button disabled={busy||!!retry} className="primary-button" onClick={()=>turn('ready')}>أنا مستعد</button>:<fieldset disabled={busy||!!retry} className="grid gap-3">
+          <label>مشاركتي<textarea className={field} rows={3} maxLength={1000} value={text} onChange={e=>setText(e.target.value)}/></label>
+          {current.passage && current.stage!=='reflection' && <label>شاهد من النص<input className={field} maxLength={500} value={quote} onChange={e=>setQuote(e.target.value)}/></label>}
+          <div className="flex flex-wrap gap-2"><button className="primary-button" disabled={!text.trim()&&!quote.trim()} onClick={()=>turn('respond')}>أرسل المشاركة</button>
+          <button disabled={current.hintLevel>=2} className="secondary-button" onClick={()=>turn('hint')}>تلميح</button></div></fieldset>}
+        <button disabled={busy} className="secondary-button justify-self-start" onClick={()=>run('/reset',{epoch:status.epoch,session:current.session,revision:current.revision})}>إعادة ضبط المجلس</button>
+        </div></div></div>
     </>}
     {busy && <button className="secondary-button" onClick={()=>controller.current?.abort()}>إلغاء الانتظار</button>}
     {error && <div role="alert">{error} {retry && <button onClick={()=>retry && run('/turn',retry)}>إعادة المحاولة</button>} <button onClick={()=>location.reload()}>تحديث الحالة</button></div>}

@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { normalize } from '../../src/lib/jalees/education.ts'
 import { policyAllows } from './dialogue.ts'
 import { mockProvider } from './providers.ts'
-import { cost, digest } from './retrieval.ts'
+import { cost, digest, terms } from './retrieval.ts'
 import { Failure } from './pipeline.ts'
 
 export const exercises = {
@@ -16,9 +16,10 @@ export type Action='ready'|'respond'|'hint'
 export type Input={session:string;revision:number;id:string;action:Action;text:string;evidence:string}
 type Level='foundation'|'advanced'
 type SessionConfig=Readonly<{session:string;owner:string;mentor:Mentor;exercise:string;lesson:string;objective:string;level:Level}>
+type Exchange={stage:Stage;question:string;response:string;evidence:string;feedback:string;event:'accepted'|'clarification'|'hint'|'feedback'}
 type State=SessionConfig & {stage:Stage;
   revision:number;attempts:number;stageAttempts:number;hintLevel:number;hintsUsed:number;complete:boolean;completed:Stage[];
-  evidence:string[];notes:Partial<Record<Stage,string>>;message:string}
+  transcript:Exchange[];evidence:string[];notes:Partial<Record<Stage,string>>;message:string}
 const scope=(mentor:Mentor)=>({mode:'majlis' as const,mentor,domain:'literature'})
 const readStages=new Set<Stage>(['observation','analysis','scaffold','inference','feedback','reflection'])
 function passage(s:State){
@@ -34,7 +35,7 @@ function question(s:State){
 }
 function view(s:State){
   return {session:s.session,revision:s.revision,mentor:s.mentor,exercise:s.exercise,lesson:s.lesson,level:s.level,objective:s.objective,
-    stage:s.stage,complete:s.complete,prompt:s.complete?'اكتمل المجلس التدريبي.':question(s),message:s.message,passage:passage(s),
+    transcript:s.transcript,stage:s.stage,complete:s.complete,prompt:s.complete?'اكتمل المجلس التدريبي.':question(s),message:s.message,passage:passage(s),
     attempts:s.attempts,hintLevel:s.hintLevel,summary:s.complete?{completed:s.completed,evidence:s.evidence,observations:s.notes,
       hintsUsed:s.hintsUsed,practice:s.hintsUsed?'تدرّب على ربط العبارة بدلالتها دون تلميح.':''}:null}
 }
@@ -87,9 +88,20 @@ async function apply(s:State,i:Input,signal:AbortSignal){
   if(!quote || !(' '+normalize(publicText)+' ').includes(' '+normalize(quote)+' ') || !publicText.includes(quote) || normalize(quote).length<3){
     s.message=quote?'لم أجد هذا الشاهد بصيغته في النص.':'اختر شاهدًا حرفيًا من النص.';return
   }
-  const anchor=normalize(quote).split(' ').some(word=>word.length>=3 && normalize(text).includes(word))
+  const cited=new Set(terms(quote))
+  const response=terms(text)
+  const anchor=response.some(word=>cited.has(word))
+  // Look for a second, exercise-related idea beyond the copied words.
+  const lens=terms([publicText,exercises[s.mentor].objective,exercises[s.mentor].hint,exercises[s.mentor].analysis].join(' '))
+  const concepts={
+    'al-jurjani': /^(?:[وبل])?(?:تقديم|تاخير|تكرار|انتظار|ترقب|ترتيب|موضع|صداره)$/,
+    'al-jahiz': /^(?:[وبل])?(?:وضوح|تمييز|توجيه|ارشاد|دقه)$/,
+    'ibn-tabataba': /^(?:[وبل])?(?:حركه|سكون|استمرار|انعكاس|تباين|ضوء)$/,
+  }
+  const related=response.some(word=>word.length>=3 && !cited.has(word) && (lens.includes(word) || concepts[s.mentor].test(word)))
+  const deniesMention=/(?:لم (?:يرد|ترد|يذكر|تذكر)|لا (?:يرد|ترد|يذكر|تذكر))/u.test(normalize(text))
   const repeated=Object.values(s.notes).some(note=>normalize(note)===normalize(text))
-  const supported=anchor && words.length>=4 && connects(text) && normalize(text)!==normalize(quote) && !repeated
+  const supported=anchor && related && !deniesMention && words.length>=3 && (connects(text) || words.length<=4) && !normalize(publicText).includes(normalize(text)) && !repeated
   if(s.stage!=='observation' && !supported){
     s.message='ورد الشاهد في النص. فسّر علاقته بفكرتك بصياغة جديدة.'
     if(s.stage==='analysis' && s.stageAttempts>1)s.stage='scaffold'
@@ -108,10 +120,10 @@ async function apply(s:State,i:Input,signal:AbortSignal){
 
 // One authenticated local operator. Reset discards the object, including replay data.
 export function guidedSession(owner:string,mentor:Mentor,level:Level='foundation'){
-  if(!owner || !Object.hasOwn(exercises,mentor))throw new Failure(403)
+  if(!owner || !Object.hasOwn(exercises,mentor) || !['foundation','advanced'].includes(level))throw new Failure(403)
   const e=exercises[mentor]
   let state:State={owner,mentor,session:randomUUID(),exercise:e.id,lesson:e.lesson,level,objective:e.objective,
-    stage:'rapport',revision:0,attempts:0,stageAttempts:0,hintLevel:0,hintsUsed:0,complete:false,completed:[],evidence:[],notes:{},message:''}
+    stage:'rapport',revision:0,attempts:0,stageAttempts:0,hintLevel:0,hintsUsed:0,complete:false,transcript:[],completed:[],evidence:[],notes:{},message:''}
   let last:{id:string;hash:string}|undefined
   const seen=new Set<string>()
   let busy=false
@@ -128,6 +140,10 @@ export function guidedSession(owner:string,mentor:Mentor,level:Level='foundation
       const next=structuredClone(state)
       await apply(next,input,signal)
       signal.throwIfAborted()
+      const event=next.hintsUsed>state.hintsUsed?'hint':next.stage==='feedback' && state.stage!==next.stage?'feedback':
+        next.complete || next.completed.length>state.completed.length?'accepted':'clarification'
+      next.transcript.push({stage:state.stage,question:question(state),response:input.action==='ready'?'أنا مستعد':input.action==='hint'?'طلب تلميح':input.text,
+        evidence:input.action==='respond'?input.evidence:'',feedback:next.message,event})
       next.revision++;state=next;seen.add(input.id);last={id:input.id,hash}
       return view(structuredClone(state))
     }finally{busy=false}

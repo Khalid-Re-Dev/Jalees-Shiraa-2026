@@ -15,11 +15,11 @@ export function registerGuidedMajlis(app:FastifyInstance,authorize:(req:FastifyR
     if(generation!==epoch()){session=undefined;generation=epoch()}
     if(expected!==undefined && expected!==generation)throw new Failure(409)
   }
-  app.get(prefix,async req=>{check(req);return {epoch:generation,current:session?.snapshot()??null}})
-  app.post<{Body:{epoch:string;mentor:Mentor}}>(prefix+'/start',{schema:body({epoch:token,mentor:{enum:Object.keys(exercises)}})},async req=>{
+  app.get(prefix,async req=>{check(req);return {epoch:generation,objectives:Object.fromEntries(Object.entries(exercises).map(([mentor,e])=>[mentor,e.objective])),current:session?.snapshot()??null}})
+  app.post<{Body:{epoch:string;mentor:Mentor;level?:'foundation'|'advanced'}}>(prefix+'/start',{schema:{body:{type:'object',additionalProperties:false,required:['epoch','mentor'],properties:{epoch:token,mentor:{enum:Object.keys(exercises)},level:{enum:['foundation','advanced']}}}}},async req=>{
     check(req,req.body.epoch)
     if(session)throw new Failure(409)
-    session=guidedSession(owner,req.body.mentor)
+    session=guidedSession(owner,req.body.mentor,req.body.level)
     return session.snapshot()
   })
   app.post<{Body:Input & {epoch:string}}>(prefix+'/turn',{schema:body({epoch:token,session:token,revision,id:token,

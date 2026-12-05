@@ -62,3 +62,14 @@ test('an independent learner skips scaffolding; cancelled work is retryable and 
   await send('respond','تكررت النافذة','النافذة')
   assert.equal((await send('respond','يدل تقديم النافذة على أهمية المكان','النافذة')).stage,'inference')
 })
+
+test('development scenarios distinguish an exact quote from a supported argument',async()=>{
+  const {evaluateGuided}=await import('../scripts/evaluate-guided.mjs')
+  const results=await evaluateGuided()
+  assert.equal(results.length,36)
+  for(const r of results){
+    if(r.expectedStage!=='inference') assert.equal(r.actualStage,r.expectedStage,r.mentor+' '+r.category)
+    if(r.category==='irrelevant-reason') assert.equal(r.quoted,true)
+  }
+  assert.ok(results.filter(r=>r.pass).length>=35)
+})

@@ -134,7 +134,7 @@ test('guided mock routes enforce ownership, host-selected state and stale reset 
   assert.equal((await request('GET',url)).statusCode,403)
   const {epoch}= (await request('GET',url,undefined,headers)).json()
   const start={epoch,mentor:'al-jahiz'}
-  for(const extra of [{exercise:'qa-image'},{stage:'reflection'},{lesson:'imagery'},{mentor:'unknown'}])
+  for(const extra of [{exercise:'qa-image'},{stage:'reflection'},{lesson:'imagery'},{mentor:'unknown'},{level:'expert'},{objective:'override'}])
     assert.equal((await request('POST',url+'/start',{...start,...extra},headers)).statusCode,400)
   const session=(await request('POST',url+'/start',start,headers)).json()
   assert.equal(session.exercise,'qa-audience')

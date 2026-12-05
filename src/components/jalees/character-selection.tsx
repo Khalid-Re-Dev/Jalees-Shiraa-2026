@@ -8,10 +8,11 @@ import { GuidedQa } from './guided-qa'
 import { Icon } from './icons'
 export function CharacterSelection() {
   const [mentor, setMentor] = useState<Mentor>()
+  const [local,setLocal]=useState<'public'|'setup'|'session'>('public')
   const [notice, setNotice] = useState(false)
   return (
     <main id="main-content" className="mx-auto min-h-[70vh] max-w-[1180px] px-5 py-10 md:px-10 md:py-14">
-<>
+{local!=='session' && <>
             <PageHeading
               eyebrow="المجلس يبدأ باختيارك"
               title="مَن يرافقك إلى المعنى؟"
@@ -23,8 +24,9 @@ export function CharacterSelection() {
               onSelect={(value) => { setMentor(value); setNotice(false) }}
               profiles={profiles}
             />
-            <GuidedQa mentor={mentor?.id} />
-            <div className="mx-auto mt-10 max-w-2xl text-center">
+            </>}
+            <GuidedQa mentor={mentor?.id} onMode={setLocal} />
+            {local==='public' && <div className="mx-auto mt-10 max-w-2xl text-center">
               {mentor && (
                 <div className="mb-6 rounded-xl border border-[var(--line)] bg-[var(--panel)] p-5 text-right text-sm leading-8">
                   <b>{mentor.name}: زاوية المجلس</b>
@@ -46,8 +48,7 @@ export function CharacterSelection() {
                 <br />
                 هذه النسخة تتيح اختيار الجليس؛ المحاورة الكاملة قيد التطوير.
               </p>
-            </div>
-          </>
+            </div>}
     </main>
   )
 }
