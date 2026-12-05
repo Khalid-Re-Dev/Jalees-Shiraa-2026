@@ -176,3 +176,6 @@ STG preflight CI 47545692227 and 47545692241 succeeded at 89236538b859d43684071f
 
 ## AI-06C2 live acceptance and AI-06D kickoff
 2026-12-06 (operator local date): operator reported all four live smoke PASS markers at 2a20466. Three CI groups passed; independently verified clean database and unchanged live Render deploys. Executor returned to NOLOGIN (password unchanged). AI-06D first actual PostgreSQL actor boundary suite passed 9/9 in rollback-only transaction. Synthetic deadline test is not actual JWT expiry. See [AI-06D security QA](AI-06D-SECURITY-QA.md). Remaining release gates include browser/account integration, overlapping races, retention/restore UX and STG operational closure. No runtime/migration changes, public deploy or paid resources.
+
+## AI-06D — runtime and lock-contention candidate
+Prior closure commit 880b1c6 passed all three CI workflows (47576878088, 47576878102, 47576878113). Added bounded reconciliation of ambiguous commit acknowledgement using exact receipt and projection, held guided busy guard through delivery, clarified persistent test privacy wording, added regression tests and disposable PostgreSQL full-migration lock contention QA. New CI pending; no cloud migration, deployment or new dependencies. See AI-06D-SECURITY-QA.md.

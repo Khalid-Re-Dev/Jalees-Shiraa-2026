@@ -197,7 +197,10 @@ test('identity denial and outage fail closed; local logout survives remote failu
 test('persistent gateway saves only progress; retries, isolates, lists after relogin and deletes archived checkpoints',async t=>{
   const actorA='00000000-0000-4000-8000-000000000061',actorB='00000000-0000-4000-8000-000000000062'
   const tokens=new Map(),rows=new Map(),leases=new Map(),receipts=new Map(),commands=[]
-  let failCommit=false
+  let failCommit=false, loseCommitAck=false, pauseDelivery=false, deliveryReady=false
+  let markDelivery, releaseDelivery
+  const deliveryReached=new Promise(resolve=>{markDelivery=resolve})
+  const deliveryGate=new Promise(resolve=>{releaseDelivery=resolve})
   const conflict=()=>{throw Object.assign(Error('synthetic database conflict'),{code:'40001'})}
   const provider={
     async login(email){
@@ -205,7 +208,11 @@ test('persistent gateway saves only progress; retries, isolates, lists after rel
       const identity={subject,sessionId:randomUUID(),expiresAt:700000}
       tokens.set(token,identity);return {identity,token}
     },
-    async verify(token){if(!tokens.has(token))throw new IdentityFailure(403);return tokens.get(token)},
+    async verify(token){
+      if(pauseDelivery&&deliveryReady){pauseDelivery=false;markDelivery();await deliveryGate}
+      if(!tokens.has(token))throw new IdentityFailure(403)
+      return tokens.get(token)
+    },
     async logout(token){tokens.delete(token)}
   }
   const repository=createCheckpointRepository(async(sql,values)=>{
@@ -245,7 +252,10 @@ test('persistent gateway saves only progress; retries, isolates, lists after rel
       row.revision++;row.stage=c.stage;row.attempts=c.attempts;row.hints_used=c.hints
       row.lifecycle=c.complete?'completed':'active'
       receipts.set(c.id+':'+l.request,{digest:l.digest,revision:row.revision})
-      leases.delete(c.id);return answer(row)
+      leases.delete(c.id)
+      if(pauseDelivery&&row.kind==='majlis')deliveryReady=true
+      if(loseCommitAck){loseCommitAck=false;throw Error('synthetic lost commit acknowledgement')}
+      return answer(row)
     }
     assert.fail('unexpected command')
   },Buffer.alloc(32,3),()=>100000)
@@ -258,6 +268,7 @@ test('persistent gateway saves only progress; retries, isolates, lists after rel
   }
   const a=await login('a@example.invalid'),b=await login('b@example.invalid')
   assert.equal((await get('/__jalees/progress')).statusCode,403)
+  assert.match((await get('/__jalees/login')).body,/لا نص المحادثة/)
   const s=(await get('/__jalees/status',a)).json()
   const input={epoch:s.epoch,id:'persist-general',revision:0,text:'ما معنى النهر في المشهد؟'}
   failCommit=true
@@ -265,8 +276,11 @@ test('persistent gateway saves only progress; retries, isolates, lists after rel
   assert.equal((await get('/__jalees/status',a)).json().revision,0)
   assert.equal(leases.size,0)
   failCommit=false
+  loseCommitAck=true
   const first=await post('/__jalees/message',input,a)
   assert.equal(first.statusCode,200)
+  assert.equal(rows.size,1)
+  assert.equal([...rows.values()][0].revision,1)
   assert.deepEqual((await post('/__jalees/message',input,a)).json(),first.json())
   assert.equal((await post('/__jalees/message',{...input,text:'أعرب الفاعل'},a)).statusCode,409)
   const g=(await get('/__jalees/majlis',a)).json()
@@ -277,7 +291,14 @@ test('persistent gateway saves only progress; retries, isolates, lists after rel
   assert.equal((await post('/__jalees/majlis/turn',ready,a)).statusCode,503)
   assert.equal((await get('/__jalees/majlis',a)).json().current.stage,'rapport')
   failCommit=false
-  const turn=await post('/__jalees/majlis/turn',ready,a)
+  pauseDelivery=true
+  const pendingTurn=post('/__jalees/majlis/turn',ready,a)
+  try{
+    await Promise.race([deliveryReached,new Promise((_,reject)=>{const timer=setTimeout(()=>reject(Error('delivery barrier not reached')),2000);timer.unref()})])
+    assert.equal((await post('/__jalees/majlis/reset',{epoch:g.epoch,session:start.json().session,revision:1},a)).statusCode,409)
+    assert.equal((await post('/__jalees/reset',{epoch:s.epoch},a)).statusCode,409)
+  }finally{releaseDelivery()}
+  const turn=await pendingTurn
   assert.equal(turn.statusCode,200);assert.equal(turn.json().stage,'prior')
   assert.deepEqual((await post('/__jalees/majlis/turn',ready,a)).json(),turn.json())
   const archive=(await get('/__jalees/progress',a)).json()

@@ -31,3 +31,4 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
       - run: node scripts/verify-checkpoint-wire.mjs
+      - run: node scripts/verify-checkpoint-concurrency.mjs

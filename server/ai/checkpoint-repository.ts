@@ -130,7 +130,28 @@ export async function durableTurn<T>(options:{
     const result=await work(async projection=>{
       if(committed)throw new Failure(409)
       await verify();signal.throwIfAborted()
-      const c=await repository.commit(actor,ref,reservation.lease,projection)
+      let c:Checkpoint
+      try{
+        c=await repository.commit(actor,ref,reservation.lease,projection)
+      }catch(error){
+        // An acknowledgement can be lost after the database commits. Never
+        // regenerate or accept revision alone: require the exact receipt and
+        // matching stored projection while the original response is still in memory.
+        if(!(error instanceof Failure)||error.status!==503||signal.aborted)throw error
+        try{
+          await verify();signal.throwIfAborted()
+          const stored=(await repository.list(actor)).find(row=>row.id===ref.id)
+          if(!stored||stored.epoch!==ref.epoch||stored.revision!==ref.revision+1||
+             stored.stage!==projection.stage||stored.attempts!==projection.attempts||
+             stored.hints!==projection.hints||stored.complete!==projection.complete)throw error
+          // A matching epoch can only advance, never rewind. Thus this lookup
+          // cannot reserve another lease at the old revision.
+          const receipt=await repository.begin(actor,ref,request,payload)
+          if(receipt.kind!=='replay'||receipt.revision!==stored.revision)throw error
+          await verify();signal.throwIfAborted()
+          c=stored
+        }catch{throw error}
+      }
       committed=true;saved(c)
     })
     if(!committed)throw new Failure(503)

@@ -56,19 +56,18 @@ export function registerScopedGuidedMajlis(app:FastifyInstance,resolveScope:(req
     const controller=new AbortController()
     const cancel=()=>controller.abort(new Failure(408))
     reply.raw.once('close',cancel)
+    let ownsBusy=false
     try{
       const combined=signal?AbortSignal.any([signal,controller.signal]):controller.signal
       let result
       if(persistence){
         if(!guided.checkpoint || req.body.session!==session.snapshot().session)throw new Failure(409)
-        guided.busy=true
-        try{
-          result=await durableTurn({repository:persistence.repository,actor:persistence.actor,checkpoint:guided.checkpoint,
+        guided.busy=true;ownsBusy=true
+        result=await durableTurn({repository:persistence.repository,actor:persistence.actor,checkpoint:guided.checkpoint,
             revision:req.body.revision,request:req.body.id,payload:[req.body.action,req.body.text,req.body.evidence],
             signal:combined,verify:persistence.verify,liveRevision:()=>session.snapshot().revision,
             work:persist=>session.turn(owner,req.body,combined,persist),
             replay:()=>session.turn(owner,req.body,combined),saved:c=>{guided.checkpoint=c}})
-        }finally{guided.busy=false}
       }else result=await session.turn(owner,req.body,combined)
       if(verifyDelivery)await verifyDelivery()
       if(signal){
@@ -76,7 +75,7 @@ export function registerScopedGuidedMajlis(app:FastifyInstance,resolveScope:(req
         if(current.owner!==owner || current.guided!==guided || guided.session!==session || guided.generation!==req.body.epoch || current.signal?.aborted)throw new Failure(403)
       }
       return result
-    }finally{reply.raw.off('close',cancel)}
+    }finally{if(ownsBusy)guided.busy=false;reply.raw.off('close',cancel)}
   })
   app.post<{Body:{epoch:string;session:string;revision:number}}>(prefix+'/reset',{schema:body({epoch:token,session:token,revision})},async req=>{
     const {guided}=check(req,req.body.epoch)

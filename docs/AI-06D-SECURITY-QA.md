@@ -19,3 +19,8 @@ Executed `supabase/tests/manual/ai06d_actor_boundary_checks.sql` on actual isola
 5. AI-06E only after gates pass and operator deployment approval. Re-enable restricted role only when needed. No admin credentials in runtime, no Codex/Groq, no paid plan.
 
 No new runtime code or migrations in this checkpoint. Future checks must report actual results and limitations.
+
+## AI-06D runtime hardening candidate
+- A lost commit acknowledgement may be reconciled only while the original generated response is still in memory: exact stored epoch/revision/projection and HMAC-bound replay receipt, with fresh identity checks before and after. No regeneration, no transcript restoration, no acceptance from revision alone. Cancellation or missing/mismatched receipt fails closed; unresolved ambiguity still requires reading archived progress/reset. Opening a checkpoint remains non-idempotent if the DB response is lost; not solved here.
+- Guided persistent busy guard now remains held through delivery reauthorization, preventing reset during this boundary. Protected access page explains progress-only availability, logout/reset and physical deletion limitations. No public UI redesign.
+- Added fault injection for lost acknowledgement, missing receipt, cancellation, guided reset during delivery and privacy wording. Added full migration-based PostgreSQL concurrency test in disposable CI (minimal Auth schema fixture, not a live Supabase Auth/browser test). CI verification pending. Existing actual cloud data and Render unchanged.
