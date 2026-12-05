@@ -1,0 +1,341 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Jalees draft policy pack v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "policyVersion",
+    "status",
+    "locale",
+    "activation",
+    "priority",
+    "shared",
+    "modes",
+    "mentors",
+    "runtimeBaseline",
+    "enforcement"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "policyVersion": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+-draft$"
+    },
+    "status": {
+      "const": "draft"
+    },
+    "locale": {
+      "const": "ar"
+    },
+    "activation": {
+      "const": "disabled"
+    },
+    "priority": {
+      "const": [
+        "safety_privacy",
+        "authorization",
+        "mode_scope",
+        "learning_state",
+        "source_grounding",
+        "style"
+      ]
+    },
+    "shared": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "role",
+        "domains",
+        "permittedIntents",
+        "nonDomain",
+        "safety",
+        "untrustedData",
+        "grounding",
+        "style"
+      ],
+      "properties": {
+        "role": {
+          "$ref": "#/$defs/text"
+        },
+        "domains": {
+          "const": [
+            "grammar",
+            "morphology",
+            "rhetoric",
+            "poetry",
+            "literature",
+            "literary-criticism",
+            "arabic-expression"
+          ]
+        },
+        "permittedIntents": {
+          "const": [
+            "domain_question",
+            "text_analysis",
+            "clarification",
+            "session_followup",
+            "greeting",
+            "platform_help",
+            "safety_support"
+          ]
+        },
+        "nonDomain": {
+          "$ref": "#/$defs/text"
+        },
+        "safety": {
+          "$ref": "#/$defs/text"
+        },
+        "untrustedData": {
+          "$ref": "#/$defs/text"
+        },
+        "grounding": {
+          "$ref": "#/$defs/texts"
+        },
+        "style": {
+          "$ref": "#/$defs/texts"
+        }
+      }
+    },
+    "modes": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "general",
+        "majlis"
+      ],
+      "properties": {
+        "general": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "purpose",
+            "directExplanation",
+            "allowedKinds",
+            "instructions"
+          ],
+          "properties": {
+            "purpose": {
+              "$ref": "#/$defs/text"
+            },
+            "directExplanation": {
+              "const": true
+            },
+            "allowedKinds": {
+              "const": [
+                "explanation"
+              ]
+            },
+            "instructions": {
+              "$ref": "#/$defs/texts"
+            }
+          }
+        },
+        "majlis": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "purpose",
+            "directExplanation",
+            "allowedKinds",
+            "instructions",
+            "targetStages",
+            "assessmentCases"
+          ],
+          "properties": {
+            "purpose": {
+              "$ref": "#/$defs/text"
+            },
+            "directExplanation": {
+              "const": false
+            },
+            "allowedKinds": {
+              "const": [
+                "question",
+                "hint",
+                "feedback"
+              ]
+            },
+            "instructions": {
+              "$ref": "#/$defs/texts"
+            },
+            "targetStages": {
+              "const": [
+                "rapport",
+                "prior_knowledge",
+                "observation",
+                "analysis",
+                "scaffolding",
+                "inference",
+                "feedback",
+                "summary"
+              ]
+            },
+            "assessmentCases": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "correct",
+                "partial",
+                "incorrect",
+                "unknown",
+                "alternative",
+                "unclear",
+                "persistent_difficulty"
+              ],
+              "properties": {
+                "correct": {
+                  "$ref": "#/$defs/text"
+                },
+                "partial": {
+                  "$ref": "#/$defs/text"
+                },
+                "incorrect": {
+                  "$ref": "#/$defs/text"
+                },
+                "unknown": {
+                  "$ref": "#/$defs/text"
+                },
+                "alternative": {
+                  "$ref": "#/$defs/text"
+                },
+                "unclear": {
+                  "$ref": "#/$defs/text"
+                },
+                "persistent_difficulty": {
+                  "$ref": "#/$defs/text"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "mentors": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "al-jurjani",
+        "al-jahiz",
+        "ibn-tabataba"
+      ],
+      "properties": {
+        "al-jurjani": {
+          "$ref": "#/$defs/mentor"
+        },
+        "al-jahiz": {
+          "$ref": "#/$defs/mentor"
+        },
+        "ibn-tabataba": {
+          "$ref": "#/$defs/mentor"
+        }
+      }
+    },
+    "runtimeBaseline": {
+      "const": {
+        "modes": [
+          "general",
+          "majlis"
+        ],
+        "domain": "literature",
+        "stages": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "maxHints": 2,
+        "maxModelCalls": 2,
+        "modelFields": [
+          "source",
+          "quote",
+          "explanation|question|hint|feedback"
+        ],
+        "liveSyntheticOnly": true,
+        "publicEnabled": false
+      }
+    },
+    "enforcement": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "serverOwns",
+        "mandatoryChecks",
+        "failure",
+        "semanticReview"
+      ],
+      "properties": {
+        "serverOwns": {
+          "const": [
+            "mode",
+            "principal",
+            "scope",
+            "stage",
+            "hintLevel",
+            "assessment",
+            "sourceVisibility",
+            "revision",
+            "completion",
+            "expression"
+          ]
+        },
+        "mandatoryChecks": {
+          "const": [
+            "authorization",
+            "input_safety",
+            "domain_scope",
+            "retrieval_eligibility",
+            "output_schema",
+            "exact_quote",
+            "source_allowlist",
+            "educational_progression",
+            "semantic_grounding"
+          ]
+        },
+        "failure": {
+          "$ref": "#/$defs/text"
+        },
+        "semanticReview": {
+          "$ref": "#/$defs/text"
+        }
+      }
+    }
+  },
+  "$defs": {
+    "text": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 2000
+    },
+    "texts": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 30,
+      "items": {
+        "$ref": "#/$defs/text"
+      }
+    },
+    "mentor": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "displayName",
+        "focus",
+        "instruction"
+      ],
+      "properties": {
+        "displayName": {
+          "$ref": "#/$defs/text"
+        },
+        "focus": {
+          "$ref": "#/$defs/text"
+        },
+        "instruction": {
+          "$ref": "#/$defs/text"
+        }
+      }
+    }
+  }
+}
