@@ -64,7 +64,7 @@ export function fromEnvironment(env:NodeJS.ProcessEnv, metrics?:Options['metrics
     attempted += Number(sample.generationTurns)
     failed += Number(sample.failedGenerationTurns)
     const completeUsage = Number(sample.calls) > 0 && sample.calls === sample.usageReports
-    const event = {outcome:sample.outcome, completionsAttempted:sample.calls, completionsReturned:sample.completionsReturned, providerWaitMs:sample.provider,
+    const event = {outcome:sample.outcome, validationReason:sample.validationReason, completionsAttempted:sample.calls, completionsReturned:sample.completionsReturned, providerWaitMs:sample.provider,
       pipelineMs:sample.total, estimatedInput:sample.inputTokenEstimate, estimatedVisibleOutput:sample.outputTokenEstimate,
       reportedInput:sample.usageReports ? sample.billedInput : null, reportedOutput:sample.usageReports ? sample.billedOutput : null,
       usageReports:sample.usageReports, completeUsage, generationTurns:attempted, failedGenerationTurns:failed,

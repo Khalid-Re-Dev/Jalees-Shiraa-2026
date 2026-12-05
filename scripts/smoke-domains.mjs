@@ -46,6 +46,7 @@ export async function smokeDomains(env) {
       }
       const sample=metrics.slice(offset).find(m=>Object.hasOwn(m,'completionsAttempted'))
       results.push({domain:c.domain,status:response.status,validated,endToEndMs,
+        validationReason:sample?.validationReason??null,outcome:sample?.outcome??null,
         completionsAttempted:sample?.completionsAttempted??null,providerWaitMs:sample?.providerWaitMs??null,
         reportedInput:sample?.reportedInput??null,reportedOutput:sample?.reportedOutput??null})
     }

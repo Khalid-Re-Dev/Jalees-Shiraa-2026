@@ -78,3 +78,5 @@ Introduced a bounded versioned policy subset for internal synthetic generation, 
 Added a bounded server-side general domain router, seven authored synthetic QA excerpts and routing tests. Majlis remains fixed to its existing authorized scope. Real sources and wider safety classification remain pending; no public deployment or UI change. See AI-03B-CONTEXT.md.
 
 AI-03B initial CI failed on attached Arabic preposition retrieval. Corrected lexical normalization, bumped the internal prompt policy version and added a fixed seven-case live smoke harness plus offline regression tests. Fresh CI and live evaluation are required before approval.
+
+AI-03B live pilot on ee3bc03: user reported 54/54 offline checks and 4/7 live validated replies. Three 502 responses after one model call require diagnosis. Added bounded rejection metrics and explicit format instructions without relaxing checks. Re-run CI and live suite before UX-03 approval.

@@ -58,7 +58,7 @@ export function createPipeline({ index, provider, policy, metrics = () => {}, ti
     const started = performance.now()
     const m = { validation:0, routing:0, retrieval:0, context:0, provider:0, output:0,
       calls:0, completionsReturned:0, inputUnits:0, outputUnits:0, billedInput:0, billedOutput:0, usageReports:0,
-      total:0, local:0, inputTokenEstimate:0, outputTokenEstimate:0, generationTurns:0, failedGenerationTurns:0, cacheHit:null as boolean|null, path:'rejected', outcome:'rejected' }
+      total:0, local:0, inputTokenEstimate:0, outputTokenEstimate:0, generationTurns:0, failedGenerationTurns:0, cacheHit:null as boolean|null, path:'rejected', outcome:'rejected', validationReason:null as string|null }
     const timers = AbortSignal.any([signal, AbortSignal.timeout(timeout)])
     const timed = <T>(key: Timer, fn: () => T): T => {
       const t = performance.now()
@@ -162,6 +162,9 @@ export function createPipeline({ index, provider, policy, metrics = () => {}, ti
           timers.throwIfAborted()
           if (error instanceof InvalidDraft || error instanceof SyntaxError || (error instanceof Failure && error.status === 422)) {
             m.outcome = 'invalid_generation'
+            m.validationReason = error instanceof InvalidDraft ? error.reason :
+              error instanceof SyntaxError ? 'invalid_json' :
+              error instanceof Failure && error.diagnostic === 'invalid_generation' ? 'upstream_invalid_generation' : 'output_bounds'
             throw new Failure(502)
           }
           m.outcome = error instanceof Failure && error.diagnostic ? error.diagnostic : 'provider_failure'
