@@ -127,3 +127,20 @@ test('live transport rejects arbitrary text before generation and dynamic mode r
   await assert.rejects(setup(t,fake,'mock',true),/built-in mock/)
   await assert.rejects(setup(t,mockProvider,'groq',true),/built-in mock/)
 })
+
+test('guided mock routes enforce ownership, host-selected state and stale reset boundaries',async t=>{
+  const {request,claim}=await setup(t,mockProvider,'mock',true)
+  const url='/__jalees/majlis',headers={origin:localOrigin,cookie:await claim()}
+  assert.equal((await request('GET',url)).statusCode,403)
+  const {epoch}= (await request('GET',url,undefined,headers)).json()
+  const start={epoch,mentor:'al-jahiz'}
+  for(const extra of [{exercise:'qa-image'},{stage:'reflection'},{lesson:'imagery'},{mentor:'unknown'}])
+    assert.equal((await request('POST',url+'/start',{...start,...extra},headers)).statusCode,400)
+  const session=(await request('POST',url+'/start',start,headers)).json()
+  assert.equal(session.exercise,'qa-audience')
+  const reset={epoch,session:session.session,revision:0}
+  assert.equal((await request('POST',url+'/reset',{...reset,revision:1},headers)).statusCode,409)
+  assert.equal((await request('POST',url+'/reset',reset,headers)).statusCode,200)
+  assert.equal((await request('POST',url+'/turn',{...reset,id:'stale',text:'',evidence:'',action:'ready'},headers)).statusCode,409)
+  assert.equal((await request('GET',url,undefined,headers)).json().current,null)
+})

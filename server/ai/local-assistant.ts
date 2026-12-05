@@ -1,3 +1,4 @@
+import { registerGuidedMajlis } from './guided-routes.ts'
 import Fastify from 'fastify'
 import type { FastifyRequest } from 'fastify'
 import { randomBytes, timingSafeEqual } from 'node:crypto'
@@ -56,6 +57,7 @@ export async function localAssistantApp(options:Options){
     if(!claimed || Date.now()>expires || !/^[a-f0-9]{64}$/.test(secret) || !secureEqual(secret,browserSecret) ||
        (req.method==='POST' && req.headers.origin!==localOrigin)) throw new Failure(403)
   }
+  if(options.dynamicMock) registerGuidedMajlis(app,authorize,principal,()=>epoch)
   app.setErrorHandler((error,_req,reply)=>{
     const status=error && typeof error==='object' && 'statusCode' in error && typeof error.statusCode==='number' ? error.statusCode : 503
     const code=error instanceof Failure?error.status:status>=400 && status<500?status:503

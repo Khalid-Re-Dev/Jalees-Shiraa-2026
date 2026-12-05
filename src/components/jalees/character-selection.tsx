@@ -4,6 +4,7 @@ import type { Mentor } from '@/lib/jalees/types'
 import { mentors, profiles } from '@/lib/jalees/catalog'
 import { PageHeading } from './shell'
 import { MentorCards, SpringButton } from './motion'
+import { GuidedQa } from './guided-qa'
 import { Icon } from './icons'
 export function CharacterSelection() {
   const [mentor, setMentor] = useState<Mentor>()
@@ -22,6 +23,7 @@ export function CharacterSelection() {
               onSelect={(value) => { setMentor(value); setNotice(false) }}
               profiles={profiles}
             />
+            <GuidedQa mentor={mentor?.id} />
             <div className="mx-auto mt-10 max-w-2xl text-center">
               {mentor && (
                 <div className="mb-6 rounded-xl border border-[var(--line)] bg-[var(--panel)] p-5 text-right text-sm leading-8">

@@ -23,7 +23,7 @@ function https(v:unknown):v is string{
 }
 type Source={id:string;title:string;author:string;url:string;domains:string[];mentors:string[];edition:string|null;
   rights:{basis:string;evidence:string;reviewer:string;reviewedOn:string}|null;status:'candidate'|'cleared'}
-type Entry={id:string;sourceId:string;locator:string;version:string;domain:string;lesson:string;stage:number;
+type Entry={contentKind?:'authored-explanation'|'authored-exercise';supportingReference?:{id:string;verifiedLocator:string|null};id:string;sourceId:string;locator:string;version:string;domain:string;lesson:string;stage:number;
   modes:('general'|'majlis')[];mentors:string[];status:'draft'|'reviewed';text:string}
 type Review={entryId:string;digest:string;reviewer:string;reviewedOn:string;status:'approved'}
 export function parseSources(v:unknown):Map<string,Source>{
@@ -50,7 +50,14 @@ export function parseEntry(raw:string):Entry{
   if(!m)throw Error('Invalid curation header')
   const e:unknown=JSON.parse(m[1])
   const text=m[2].trimEnd()
-  if(!exact(e,['id','sourceId','locator','version','domain','lesson','stage','modes','mentors','status'])||
+  const authored=obj(e) && e.sourceId==='jalees-project'
+  const keys=['id','sourceId','locator','version','domain','lesson','stage','modes','mentors','status']
+  if(authored) keys.push('contentKind','supportingReference')
+  if(!exact(e,keys) || (authored && (
+     !['authored-explanation','authored-exercise'].includes(String(e.contentKind)) ||
+     !exact(e.supportingReference,['id','verifiedLocator']) || !id(e.supportingReference.id) ||
+     e.supportingReference.id===e.sourceId ||
+     (e.supportingReference.verifiedLocator!==null && !str(e.supportingReference.verifiedLocator,200)))) ||
      !id(e.id)||!id(e.sourceId)||!str(e.locator,200)||!id(e.version)||!str(e.domain)||!domains.includes(e.domain)||
      !id(e.lesson)||typeof e.stage!=='number'||!Number.isInteger(e.stage)||e.stage<0||e.stage>3||
      !tags(e.modes,['general','majlis'],true)||!tags(e.mentors,mentors)||
@@ -59,11 +66,11 @@ export function parseEntry(raw:string):Entry{
      cost(JSON.stringify({id:e.id,text}))+1>1400)throw Error('Invalid curation entry')
   return {...e,text} as Entry
 }
-export function reviewDigest(entry:Entry,source:Source){
+export function reviewDigest(entry:Entry,source:Source,supporting?:Source){
   // Bind the exact text, declared visibility, location and source record; canonicalize object order.
   const canonical=(v:unknown):unknown=>Array.isArray(v)?v.map(canonical):obj(v)?
     Object.fromEntries(Object.keys(v).sort().map(k=>[k,canonical(v[k])])):v
-  return createHash('sha256').update(JSON.stringify(canonical({entry,source}))).digest('hex')
+  return createHash('sha256').update(JSON.stringify(canonical({entry,source,...(supporting?{supporting}:{})}))).digest('hex')
 }
 export function parseReviews(v:unknown):Map<string,Review>{
   if(!exact(v,['schemaVersion','entries'])||v.schemaVersion!==1||!Array.isArray(v.entries))throw Error('Invalid review manifest')
@@ -85,18 +92,21 @@ export function curate(entries:Entry[],sources:Map<string,Source>,reviews:Map<st
     if(seen.has(e.id))throw Error('Duplicate curated entry')
     seen.add(e.id)
     const s=sources.get(e.sourceId)
-    if(!s||!s.domains.includes(e.domain)||e.mentors.some(m=>!s.mentors.includes(m)))throw Error('Unknown or out-of-scope source')
+    const supporting=e.supportingReference && sources.get(e.supportingReference.id)
+    const inScope=(record:Source|undefined)=>record?.domains.includes(e.domain) && e.mentors.every(m=>record.mentors.includes(m))
+    if(e.supportingReference && !inScope(supporting))throw Error('Unknown or out-of-scope supporting reference')
+    if((s || !e.supportingReference || e.status!=='draft') && !inScope(s))throw Error('Unknown or out-of-scope source')
     const r=reviews.get(e.id)
     if(e.status==='draft'){
       if(r)throw Error('Draft has approval record')
       drafts++;continue
     }
-    if(s.status!=='cleared'||!s.rights||!s.edition||!r||reviewDigest(e,s)!==r.digest)throw Error('Missing or stale review')
+    if(!s || (e.supportingReference && (!e.supportingReference.verifiedLocator || supporting?.status!=='cleared' || !supporting.edition)) || s.status!=='cleared'||!s.rights||!s.edition||!r||reviewDigest(e,s,supporting)!==r.digest)throw Error('Missing or stale review')
     used.add(e.id)
     chunks.push({id:e.id,text:e.text,lesson:e.lesson,stage:e.stage,approved:true,metadata:{
       provenance:s.title+' — '+s.author+' — '+s.edition+' — '+e.locator,
       reviewer:r.reviewer,version:e.version,rights:s.rights.basis,domain:e.domain,modes:e.modes,mentors:e.mentors,synthetic:false}})
-    citations.push({id:e.id,sourceId:s.id,title:s.title,author:s.author,edition:s.edition,locator:e.locator,url:s.url,version:e.version})
+    citations.push({...(e.supportingReference?{contentKind:e.contentKind,supportingReference:e.supportingReference}:{}),id:e.id,sourceId:s.id,title:s.title,author:s.author,edition:s.edition,locator:e.locator,url:s.url,version:e.version})
   }
   if(used.size!==reviews.size)throw Error('Orphan review record')
   const index=chunks.length?build(chunks):null

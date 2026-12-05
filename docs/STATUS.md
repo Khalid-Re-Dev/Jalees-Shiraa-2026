@@ -110,3 +110,7 @@ At baseline 6a8bdde, combined Arabic retrieval top-1 was 35/42. Scoped expansion
 ## AI-04D — dynamic local mock and educator review
 
 Explicit dynamic mock mode accepts novel synthetic questions through the authenticated loopback assistant. Restricted live mode retains its allowlist. On supported Node 24.22.3 all 74 tests, both mock benchmarks and the production build passed. Development routing/top-1/inclusion remain 41/42, 38/42 and 38/42. The [implementation report](AI-04D.md) records the frozen evaluation files, browser checks and outstanding release gates. The [educator packet](AI-04D-EDUCATOR-REVIEW.md) covers all 24 unapproved drafts.
+
+## AI-05A — guided Majlis and origin correction
+
+A loopback-only synthetic Majlis now has eight named educational stages with optional scaffolding, three host-selected mentor exercises and an event-based session summary. The four-stage prototype remains separate. All 24 authored draft records distinguish Jalees origin from supporting books; no draft was approved. See the [engine and migration notes](AI-05A-MAJLIS-ENGINE.md) and the updated [educator packet](AI-04D-EDUCATOR-REVIEW.md).

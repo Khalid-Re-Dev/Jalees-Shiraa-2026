@@ -98,7 +98,7 @@ export function AssistantPreview() {
           <h1>مساعد جليس</h1>
           <p>رفيقك في اللغة العربية والأدب.</p>
         </div>
-        <Link href="/majlis" prefetch={false} className="secondary-button">
+        <Link href={dynamicMock?"/majlis/?local=1":"/majlis"} prefetch={false} className="secondary-button">
           <Icon name="book" /> اختر جليسك
         </Link>
       </div>

@@ -60,8 +60,27 @@ test('authored knowledge drafts cover all domains and mentors, with separate ref
   for(const e of entries){
     assert.equal(e.status,'draft')
     assert.ok(e.text.length>80)
-    assert.ok(e.locator.startsWith('مادة مؤلفة لجليس'))
-    assert.equal(notes.entries.filter(n=>n.entryId===e.id&&n.sourceId===e.sourceId&&n.scientificReview==='pending'&&!n.editionVerified&&!n.rightsReviewed).length,1)
+    assert.equal(e.sourceId,'jalees-project')
+    assert.equal(e.supportingReference.verifiedLocator,null)
+    assert.equal(e.contentKind,e.mentors.length?'authored-exercise':'authored-explanation')
+    assert.equal(notes.entries.filter(n=>n.entryId===e.id&&n.sourceId===e.supportingReference.id&&n.scientificReview==='pending'&&!n.editionVerified&&!n.rightsReviewed).length,1)
     assert.equal(evaluation.cases.filter(c=>c.expectedEntry===e.id&&c.domain===e.domain&&c.mode===e.modes[0]&&c.mentor===(e.mentors[0]??'')).length,1)
   }
+})
+
+test('project-authored text and its supporting book have independent provenance gates',async()=>{
+  const {entries,sources}=await readCuration(root)
+  const draft=entries[0],book=sources.get(draft.supportingReference.id)
+  assert.throws(()=>curate([{...draft,status:'reviewed'}],sources,new Map()),/Unknown or out-of-scope source/)
+  const origin={...source,id:'jalees-project',domains:[draft.domain]}
+  const reference={...book,status:'cleared',rights:source.rights,edition:'synthetic fixture edition'}
+  const reviewed={...draft,status:'reviewed',supportingReference:{id:book.id,verifiedLocator:'fixture locator'}}
+  const records=parseSources({schemaVersion:1,sources:[origin,reference]})
+  const manifest=parseReviews({schemaVersion:1,entries:[{entryId:draft.id,digest:reviewDigest(reviewed,origin,reference),
+    reviewer:'fixture',reviewedOn:'2026-12-01',status:'approved'}]})
+  const item=curate([reviewed],records,manifest).citations[0]
+  assert.equal(item.sourceId,origin.id)
+  assert.equal(item.author,origin.author)
+  assert.equal(item.supportingReference.id,reference.id)
+  assert.throws(()=>curate([reviewed],new Map([...records,[reference.id,{...reference,title:'changed'}]]),manifest),/stale/)
 })
