@@ -8,11 +8,12 @@ import { compile } from '../server/ai/compile.ts'
 import { loadIndex } from '../server/ai/retrieval.ts'
 import { stagingApp } from '../server/ai/staging.ts'
 import { readStagingConfig } from '../server/ai/staging-config.ts'
+import { IdentityFailure } from '../server/ai/identity.ts'
 
 const secret='0123456789abcdef'.repeat(4) // synthetic only
 const origin='https://jalees-example-staging.onrender.com'
 const host=new URL(origin).host
-async function setup(t){
+async function setup(t,identityProvider){
   const dir=await mkdtemp(join(tmpdir(),'jalees-stage-test-'))
   t.after(()=>rm(dir,{recursive:true,force:true}))
   const root=join(dir,'out')
@@ -26,7 +27,7 @@ async function setup(t){
     AI_ADULT_SYNTHETIC_TEST:'true',JALEES_STAGING_ORIGIN:origin,NEXT_PUBLIC_JALEES_STAGING_ORIGIN:origin,
     PORT:'10000',JALEES_STAGING_ACCESS_SECRET:secret})
   let now=100000
-  const app=await stagingApp({config,root,index:loadIndex(path),clock:()=>now})
+  const app=await stagingApp({config,root,index:loadIndex(path),clock:()=>now,identityProvider})
   t.after(()=>app.close())
   const get=(url,cookie,headers={})=>app.inject({method:'GET',url,headers:{host,...(cookie?{cookie}:{}),...headers}})
   const post=(url,payload,cookie,headers={})=>app.inject({method:'POST',url,payload,headers:{host,origin,
@@ -116,4 +117,76 @@ test('authenticated logout is always available after session and global API quot
     assert.equal((await post('/__jalees/logout','',cookie,{'content-type':'application/x-www-form-urlencoded'})).statusCode,303)
     assert.equal((await get('/__jalees/status',cookie)).statusCode,403)
   }
+})
+
+test('optional account gate requires operator and verified identity; switch revokes old scope and logout clears cookie',async t=>{
+  const subjectA='00000000-0000-4000-8000-000000000061',subjectB='00000000-0000-4000-8000-000000000062'
+  const active=new Map(), revocations=[]
+  let calls=0
+  const provider={
+    async login(email,password){
+      calls++
+      if(password!=='synthetic-password' || !['a@example.invalid','b@example.invalid'].includes(email))throw new IdentityFailure(403)
+      const subject=email.startsWith('a')?subjectA:subjectB
+      const token='synthetic-token-'+calls
+      const identity={subject,sessionId:subject,expiresAt:700000}
+      active.set(token,identity)
+      return {identity,token}
+    },
+    async verify(token){if(!active.has(token))throw new IdentityFailure(403);return active.get(token)},
+    async logout(token){revocations.push(token);active.delete(token)}
+  }
+  const {get,post}=await setup(t,provider)
+  const form={'content-type':'application/x-www-form-urlencoded'}
+  const payload=(email,password='synthetic-password',operator=secret)=>new URLSearchParams({secret:operator,adult:'yes',email,password}).toString()
+  assert.match((await get('/__jalees/login')).body,/name="email"/)
+  assert.equal((await post('/__jalees/login','secret='+secret+'&adult=yes',undefined,form)).statusCode,403)
+  assert.equal((await post('/__jalees/login',payload('a@example.invalid','synthetic-password','0'.repeat(64)),undefined,form)).statusCode,403)
+  assert.equal(calls,0)
+  assert.equal((await post('/__jalees/login',payload('a@example.invalid','wrong-password'),undefined,form)).statusCode,403)
+  const a=await post('/__jalees/login',payload('a@example.invalid'),undefined,form)
+  assert.equal(a.statusCode,303)
+  const cookieA=String(a.headers['set-cookie']).split(';')[0]
+  assert.ok(String(a.headers['set-cookie']).includes('Max-Age=600'))
+  assert.ok(!String(a.headers['set-cookie']).includes('synthetic-token'))
+  const statusA=(await get('/__jalees/status',cookieA)).json()
+  const b=await post('/__jalees/login',payload('b@example.invalid'),cookieA,form)
+  assert.equal(b.statusCode,303)
+  const cookieB=String(b.headers['set-cookie']).split(';')[0]
+  assert.equal((await get('/__jalees/status',cookieA)).statusCode,403)
+  const statusB=(await get('/__jalees/status',cookieB)).json()
+  assert.notEqual(statusA.epoch,statusB.epoch)
+  assert.equal(statusB.revision,0)
+  assert.deepEqual(revocations,['synthetic-token-2'])
+  const out=await post('/__jalees/logout','',cookieB,form)
+  assert.equal(out.statusCode,303)
+  assert.match(String(out.headers['set-cookie']),/Max-Age=0/)
+  assert.equal((await get('/__jalees/status',cookieB)).statusCode,403)
+  assert.deepEqual(revocations,['synthetic-token-2','synthetic-token-3'])
+})
+test('identity denial and outage fail closed; local logout survives remote failure',async t=>{
+  let mode='valid'
+  const provider={
+    async login(){return {identity:{subject:'synthetic-subject',sessionId:'synthetic-session',expiresAt:700000},token:'synthetic-token'}},
+    async verify(){if(mode==='denied')throw new IdentityFailure(403);if(mode==='outage')throw new IdentityFailure(503);return {subject:'synthetic-subject',sessionId:'synthetic-session',expiresAt:700000}},
+    async logout(){throw new IdentityFailure(503)}
+  }
+  const {get,post}=await setup(t,provider)
+  const form={'content-type':'application/x-www-form-urlencoded'}
+  const payload=new URLSearchParams({secret,adult:'yes',email:'a@example.invalid',password:'synthetic-password'}).toString()
+  async function signIn(){const r=await post('/__jalees/login',payload,undefined,form);assert.equal(r.statusCode,303);return String(r.headers['set-cookie']).split(';')[0]}
+  const a=await signIn()
+  mode='outage'
+  assert.equal((await get('/__jalees/status',a)).statusCode,503)
+  mode='valid'
+  assert.equal((await get('/__jalees/status',a)).statusCode,200)
+  mode='denied'
+  assert.equal((await get('/__jalees/status',a)).statusCode,403)
+  mode='valid'
+  assert.equal((await get('/__jalees/status',a)).statusCode,403)
+  const b=await signIn()
+  const out=await post('/__jalees/logout','',b,form)
+  assert.equal(out.statusCode,503)
+  assert.match(String(out.headers['set-cookie']),/Max-Age=0/)
+  assert.equal((await get('/__jalees/status',b)).statusCode,403)
 })
