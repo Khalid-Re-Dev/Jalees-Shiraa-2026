@@ -1,0 +1,6 @@
+/* Stable dimensions: no layout shift when expressions change. */
+.mascot { display: inline-block; inline-size: 100%; max-inline-size: 12rem; aspect-ratio: 1; vertical-align: middle; }
+.frame { display: block; inline-size: 100%; block-size: 100%; object-fit: contain; transform-origin: 50% 75%; }
+.enter { animation: mascot-enter 160ms cubic-bezier(.2,.7,.2,1) both; }
+@keyframes mascot-enter { from { opacity: .35; transform: translateY(1px) scale(.99); } to { opacity: 1; transform: translateY(0) scale(1); } }
+@media (prefers-reduced-motion: reduce) { .enter { animation: none; } }

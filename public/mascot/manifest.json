@@ -1,0 +1,104 @@
+{
+  "version": 1,
+  "source": "User-supplied Jalees mascot artwork; original vector and eight JPEG expressions",
+  "dimensions": [
+    512,
+    512
+  ],
+  "animation": "Single-frame swap with subtle CSS motion; no video or GIF",
+  "expressions": {
+    "idle": {
+      "file": "idle.webp",
+      "source": "294294.jpg",
+      "bytes": 29960,
+      "bbox": [
+        34,
+        16,
+        478,
+        496
+      ]
+    },
+    "curious": {
+      "file": "curious.webp",
+      "source": "291343.jpg",
+      "bytes": 28294,
+      "bbox": [
+        34,
+        16,
+        478,
+        496
+      ]
+    },
+    "serious": {
+      "file": "serious.webp",
+      "source": "291344.jpg",
+      "bytes": 28766,
+      "bbox": [
+        34,
+        16,
+        478,
+        496
+      ]
+    },
+    "confused": {
+      "file": "confused.webp",
+      "source": "291341.jpg",
+      "bytes": 29338,
+      "bbox": [
+        34,
+        16,
+        478,
+        496
+      ]
+    },
+    "thinking": {
+      "file": "thinking.webp",
+      "source": "291339.jpg",
+      "bytes": 27606,
+      "bbox": [
+        34,
+        16,
+        478,
+        496
+      ]
+    },
+    "happy": {
+      "file": "happy.webp",
+      "source": "291342.jpg",
+      "bytes": 26286,
+      "bbox": [
+        34,
+        16,
+        478,
+        496
+      ]
+    },
+    "concerned": {
+      "file": "concerned.webp",
+      "source": "291345.jpg",
+      "bytes": 28592,
+      "bbox": [
+        34,
+        16,
+        478,
+        496
+      ]
+    },
+    "calm": {
+      "file": "calm.webp",
+      "source": "291340.jpg",
+      "bytes": 26318,
+      "bbox": [
+        34,
+        16,
+        478,
+        496
+      ]
+    }
+  },
+  "originalVector": {
+    "file": "idle-original.svg",
+    "bytes": 71118,
+    "change": "viewBox and display size only; original path geometry retained"
+  }
+}
