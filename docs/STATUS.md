@@ -138,3 +138,8 @@ STG-01B candidate commit fad432c8e42c296f9423a6508f30bf0b0c133aa0: CI run 475428
 ## STG-01 — pre-deployment verification
 
 CI 47543058116 passed with 88/88 tests. Operator approved Render Free only and no incremental cost. Added branch-scoped Staging QA workflow and actual export/browser verification script; temporary pinned browser tool installed outside application dependencies. Browser/CI results pending. No Render changes until preflight passes and workspace billing safeguards are confirmed.
+
+
+## AI-06A — identity and persistence kickoff (development only)
+
+STG preflight CI 47545692227 and 47545692241 succeeded at 89236538b859d43684071fb594a4339fc946fdbf; Render staging live on Free. Operator observed assistant and guided observation-to-analysis transition. STG operational closure remains open (credential rotation, Auto Deploy Off, /healthz, real HTTPS acceptance and billing safeguards). On isolated feat/ai-06-identity-persistence branch, recorded synthetic reproductions of evidence-input and evaluation usability gaps; prepared candidate owner-scoped session metadata migration and pgTAP checks, no runtime change. See AI-06A-KICKOFF.md. Database and tests NOT applied/run; Supabase connection and disposable environment required. No live AI, no approved knowledge changes or production release.
