@@ -1,0 +1,122 @@
+{
+  "schemaVersion": 1,
+  "sources": [
+    {
+      "id": "nahw-wadih",
+      "title": "النحو الواضح",
+      "author": "علي الجارم ومصطفى أمين",
+      "url": "https://turath.io/book/1008344",
+      "domains": [
+        "grammar"
+      ],
+      "mentors": [],
+      "edition": null,
+      "rights": null,
+      "status": "candidate"
+    },
+    {
+      "id": "shadha-al-arf",
+      "title": "شذا العرف في فن الصرف",
+      "author": "أحمد الحملاوي",
+      "url": "https://turath.io/book/11243",
+      "domains": [
+        "morphology"
+      ],
+      "mentors": [],
+      "edition": null,
+      "rights": null,
+      "status": "candidate"
+    },
+    {
+      "id": "balagha-wadiha",
+      "title": "البلاغة الواضحة",
+      "author": "علي الجارم ومصطفى أمين",
+      "url": "https://www.daralsamman.com/book/51",
+      "domains": [
+        "rhetoric"
+      ],
+      "mentors": [],
+      "edition": null,
+      "rights": null,
+      "status": "candidate"
+    },
+    {
+      "id": "mizan-al-dhahab",
+      "title": "ميزان الذهب في صناعة شعر العرب",
+      "author": "أحمد الهاشمي",
+      "url": "https://www.safahat.org/books/50259706/",
+      "domains": [
+        "poetry"
+      ],
+      "mentors": [],
+      "edition": null,
+      "rights": null,
+      "status": "candidate"
+    },
+    {
+      "id": "dalail-al-ijaz",
+      "title": "دلائل الإعجاز",
+      "author": "عبد القاهر الجرجاني",
+      "url": "https://sites.dlib.nyu.edu/viewer/books/auc_aco000865/display?lang=ar",
+      "domains": [
+        "rhetoric",
+        "literary-criticism",
+        "literature"
+      ],
+      "mentors": [
+        "al-jurjani"
+      ],
+      "edition": null,
+      "rights": null,
+      "status": "candidate"
+    },
+    {
+      "id": "al-bayan",
+      "title": "البيان والتبيين",
+      "author": "الجاحظ",
+      "url": "https://www.safahat.org/books/71716470/",
+      "domains": [
+        "literature",
+        "rhetoric",
+        "arabic-expression"
+      ],
+      "mentors": [
+        "al-jahiz"
+      ],
+      "edition": null,
+      "rights": null,
+      "status": "candidate"
+    },
+    {
+      "id": "iyar-al-shir",
+      "title": "عيار الشعر",
+      "author": "ابن طباطبا العلوي",
+      "url": "https://www.bibliotheque.nat.tn/BNT/doc/SYRACUSE/5757839",
+      "domains": [
+        "poetry",
+        "literary-criticism",
+        "literature"
+      ],
+      "mentors": [
+        "ibn-tabataba"
+      ],
+      "edition": null,
+      "rights": null,
+      "status": "candidate"
+    },
+    {
+      "id": "jawahir-al-adab",
+      "title": "جواهر الأدب في أدبيات وإنشاء لغة العرب",
+      "author": "أحمد الهاشمي",
+      "url": "https://sites.dlib.nyu.edu/viewer/books/columbia_aco000018/display?lang=ar",
+      "domains": [
+        "arabic-expression",
+        "literature"
+      ],
+      "mentors": [],
+      "edition": null,
+      "rights": null,
+      "status": "candidate"
+    }
+  ]
+}

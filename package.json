@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit",
     "test": "node --experimental-strip-types --test tests/*.test.mjs",
     "lint": "eslint .",
-    "ai:local": "node server/ai/local-assistant.ts"
+    "ai:local": "node server/ai/local-assistant.ts",
+    "knowledge:audit": "node scripts/audit-knowledge.mjs"
   },
   "dependencies": {
     "@fontsource/ibm-plex-sans-arabic": "5.3.0",
