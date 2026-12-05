@@ -225,50 +225,7 @@ export async function stagingApp({config,root:directory,index,clock=Date.now,ide
   })
   // Archived progress only; no transcript or reconstruction of evaluator state.
   if(checkpointRepository){
-    const refSchema={type:'string',pattern:'^[0-9a-fA-F-]{36}
-    authorize(req)
-    try{
-      const pathname=decodeURIComponent(req.url.split('?')[0])
-      if(!pathname.startsWith('/') || pathname.startsWith('/__jalees') || /[\\:\x00-\x1f\x7f]/u.test(pathname) ||
-         pathname.includes('//') || pathname.split('/').some(s=>s.startsWith('.')))throw new Failure(404)
-      const directory=!pathname.endsWith('/')&&!extname(pathname)
-      const requested=pathname.endsWith('/')?pathname+'index.html':directory?pathname+'/index.html':pathname
-      if(!mime[extname(requested)])throw new Failure(404)
-      const candidate=await realpath(resolve(root,'.'+requested))
-      const rel=relative(root,candidate)
-      if(!rel || isAbsolute(rel) || rel==='..' || rel.startsWith('..'+sep) || !(await stat(candidate)).isFile())throw new Failure(404)
-      if(directory)return reply.code(308).header('location',encodeURI(pathname)+'/').send()
-      return reply.type(mime[extname(requested)]).send(createReadStream(candidate))
-    }catch{throw new Failure(404)}
-  })
-  return app
-}
-
-export async function launchStaging(env:NodeJS.ProcessEnv){
-  const config=readStagingConfig(env)
-  const identityConfig=readIdentityConfig(env)
-  const identityProvider=identityConfig?createIdentityProvider(identityConfig):undefined
-  const dir=await mkdtemp(join(tmpdir(),'jalees-staging-'))
-  try{
-    const path=join(dir,'pilot.json')
-    await compile(fileURLToPath(new URL('../../knowledge/synthetic/pilot/',import.meta.url)),path)
-    const app=await stagingApp({config,root:fileURLToPath(new URL('../../out/',import.meta.url)),index:loadIndex(path),identityProvider})
-    app.addHook('onClose',async()=>{await rm(dir,{recursive:true,force:true})})
-    try{await app.listen({host:'0.0.0.0',port:config.port})}
-    catch(error){await app.close();throw error}
-    return app
-  }catch(error){await rm(dir,{recursive:true,force:true});throw error}
-}
-
-if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href){
-  try{
-    const app=await launchStaging(process.env)
-    console.log('JALEES protected synthetic staging ready')
-    const stop=()=>{void app.close().catch(()=>{process.exitCode=1})}
-    process.once('SIGINT',stop);process.once('SIGTERM',stop)
-  }catch{console.error('Protected staging startup failed. Check dedicated configuration and static build.');process.exitCode=1}
-}
-}
+    const refSchema={type:'string',pattern:'^[0-9a-fA-F-]{36}$'}
     app.get('/__jalees/progress',async req=>{
       const value=authorize(req)
       if(!value.identity)throw new Failure(403)
