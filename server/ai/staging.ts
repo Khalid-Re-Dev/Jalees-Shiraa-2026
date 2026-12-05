@@ -76,6 +76,17 @@ export async function stagingApp({config,root:directory,index,clock=Date.now,ide
     if(!value)throw new Failure(403)
     return value
   }
+  async function verifyAccess(req:FastifyRequest,value:Access){
+    if(!identityProvider)return
+    if(!value.identity)throw new Failure(403)
+    try{
+      const identity=await identityProvider.verify(value.identity.token)
+      if(identity.subject!==value.identity.identity.subject || identity.sessionId!==value.identity.identity.sessionId || lookup(req)!==value)throw new Failure(403)
+    }catch(error){
+      if((error instanceof IdentityFailure || error instanceof Failure) && error.status===403)revoke(credential(req))
+      throw error
+    }
+  }
   const handle=createPipeline({index,provider:mockProvider,policy:({principal})=>({allow:[...access.values()].some(a=>a.owner===principal && a.expires>clock())}),
     inputBudget:16384,inputTokens:4096,outputBudget:512,outputBytes:4096,countTokens:text=>Buffer.byteLength(text,'utf8')})
   const snapshot=(value:Access)=>({epoch:value.epoch,revision:value.state.revision,mode:'staging-mock' as const})
@@ -110,16 +121,7 @@ export async function stagingApp({config,root:directory,index,clock=Date.now,ide
     // Revocation must remain available even after a request quota is exhausted.
     if(path.startsWith('/__jalees') && !(path==='/__jalees/logout' && req.method==='POST')){
       charge(globalRate,240);charge(value.rate,60)
-      if(identityProvider){
-        if(!value.identity)throw new Failure(403)
-        try{
-          const identity=await identityProvider.verify(value.identity.token)
-          if(identity.subject!==value.identity.identity.subject || identity.sessionId!==value.identity.identity.sessionId || lookup(req)!==value)throw new Failure(403)
-        }catch(error){
-          if((error instanceof IdentityFailure || error instanceof Failure) && error.status===403)revoke(credential(req))
-          throw error
-        }
-      }
+      await verifyAccess(req,value)
     }
   })
   app.get('/healthz',async()=>({ok:true}))
@@ -182,13 +184,14 @@ export async function stagingApp({config,root:directory,index,clock=Date.now,ide
     try{
       const result=await handle({principal:value.owner,state:value.state,request:{id,revision,text,op:'message'},
         signal:AbortSignal.any([controller.signal,value.abort.signal])})
+      await verifyAccess(req,value)
       if(authorize(req)!==value)throw new Failure(403)
       return result
     }finally{reply.raw.off('close',cancel)}
   })
   registerScopedGuidedMajlis(app,req=>{
     const value=authorize(req)
-    return {owner:value.owner,epoch:value.epoch,guided:value.guided,signal:value.abort.signal}
+    return {owner:value.owner,epoch:value.epoch,guided:value.guided,signal:value.abort.signal,verifyDelivery:()=>verifyAccess(req,value)}
   })
   app.get('/*',async(req,reply)=>{
     authorize(req)
