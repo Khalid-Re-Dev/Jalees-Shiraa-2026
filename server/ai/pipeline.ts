@@ -132,7 +132,8 @@ export function createPipeline({ index, provider, policy, metrics = () => {}, ti
           principal, lesson:state.lesson, stage:state.stage, history:structuredClone(state.history), request:structuredClone(request), signal:timers
         })), timers)),
         timed('routing', () => request.op === 'status'),
-        timed('retrieval', () => request.op === 'message' && !previous && selectedScope !== null ?
+        timed('retrieval', () => request.op === 'message' && !previous && selectedScope !== null &&
+          !(state.scope?.mode === 'general' && isFollowup(request.text) && !state.history.at(-1)?.quote) ?
           index.search(retrievalQuery(state,request.text), state.lesson, state.stage, retrievalBudget,selectedScope) : null)
       ])
       timers.throwIfAborted()

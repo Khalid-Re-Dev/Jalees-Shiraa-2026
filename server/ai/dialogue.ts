@@ -33,7 +33,7 @@ export async function generate(state: State, message: string, sources: Evidence[
   const general = scope.mode === 'general'
   const hint = !general && state.history.at(-1)?.stage === state.stage && /تلميح|ساعدني/.test(normalize(message))
   const last = state.history.at(-1)
-  const prior = last?.stage === state.stage && (!general || last.domain === undefined || last.domain === scope.domain) ? last : undefined
+  const prior = last?.stage === state.stage && (!general || (isFollowup(message) && (last.domain === undefined || last.domain === scope.domain))) ? last : undefined
   if (hint && (state.hintLevel >= internalPolicy.limits.maxHints || !canUseHint(state.hintLevel,state.attempts,'explore','guided'))) {
     return {text:'جرّب أن تصف ما لاحظته في العبارة بكلماتك أولًا.',kind:'guidance',stage:state.stage,hintLevel:state.hintLevel}
   }

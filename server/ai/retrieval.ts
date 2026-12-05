@@ -37,7 +37,7 @@ const synonyms = new Map([['صوره', 'تصوير'], ['تصوير', 'صوره']
 export function terms(text: string) {
   const normalized = text.normalize('NFKC').replace(/[\u064b-\u065f\u0670ـ]/gu, '')
     .replace(/[أإآ]/gu, 'ا').replace(/ى/gu, 'ي').replace(/ة/gu, 'ه').toLowerCase()
-  return (normalized.match(/[\p{L}\p{N}]+/gu) ?? []).map(t => t.length > 4 ? t.replace(/^ال/u, '') : t)
+  return (normalized.match(/[\p{L}\p{N}]+/gu) ?? []).map(t => t.replace(/^(?:[وف]?[بك]?ال|[وف]?لل)(?=[\u0621-\u064a]{3,}$)/u, ''))
     .filter(t => t.length > 1 && !stop.has(t))
 }
 export function build(chunks: Chunk[]) {

@@ -7,10 +7,11 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { routeGeneral,turnScope } from '../server/ai/context.ts'
 import { compile } from '../server/ai/compile.ts'
-import { loadIndex } from '../server/ai/retrieval.ts'
+import { loadIndex,terms } from '../server/ai/retrieval.ts'
 import { internalApp } from '../server/ai/app.ts'
 import { mockProvider } from '../server/ai/providers.ts'
 import { message } from './ai-support.mjs'
+import { smokeDomains } from '../scripts/smoke-domains.mjs'
 
 const cases=JSON.parse(readFileSync(new URL('../knowledge/evaluation/pilot-routing.json',import.meta.url),'utf8')).cases
 const general={mode:'general',domain:'literature',mentor:''}
@@ -63,4 +64,30 @@ test('Fastify routes seven domains, keeps the last supported context for followu
   assert.equal(events.at(-1).calls,0)
   assert.equal((await post('majlis',0,'ما الفرق بين التشبيه والاستعارة؟')).json().kind,'insufficient_knowledge')
   assert.equal(events.at(-1).calls,0)
+})
+
+test('Arabic attached prepositions and conjunctions normalize without changing the source quote',async t=>{
+  for(const [word,base] of [['بالتأويل','التأويل'],['والاستعارة','الاستعارة'],['للنقد','النقد'],['فبالبلاغة','البلاغة']])
+    assert.deepEqual(terms(word),terms(base))
+  const index=await pilot(t)
+  const r=index.search('بالتأويل','pilot',0,1400,{...general,domain:'literary-criticism'})
+  assert.equal(r.chunks[0]?.id,'criticism-evidence')
+  assert.match(r.chunks[0].text,/التأويل/)
+})
+test('fixed live domain smoke traverses Fastify with a provider double and reports no raw contents',async t=>{
+  const localFetch=globalThis.fetch
+  t.mock.method(globalThis,'fetch',async(url,init)=>{
+    if(new URL(url).hostname==='127.0.0.1') return localFetch(url,init)
+    assert.equal(url,'https://api.groq.com/openai/v1/chat/completions')
+    const data=JSON.parse(init.body)
+    const {content}=await mockProvider(data.messages)
+    return Response.json({choices:[{finish_reason:'stop',message:{content}}],usage:{prompt_tokens:20,completion_tokens:30}})
+  })
+  const result=await smokeDomains({AI_PROVIDER:'groq',AI_LIVE:'true',AI_INTERNAL_TEST:'true',
+    AI_ADULT_SYNTHETIC_TEST:'true',GROQ_MODEL:'qwen/qwen3.8-27b',GROQ_API_KEY:'fixture-secret'})
+  assert.equal(result.validated,true)
+  assert.equal(result.passed,7)
+  assert.equal(result.total,7)
+  assert.ok(result.results.every(r=>r.completionsAttempted===1 && r.reportedInput===20 && r.reportedOutput===30))
+  assert.doesNotMatch(JSON.stringify(result),/fixture-secret|النهر|Bearer/)
 })

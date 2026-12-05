@@ -16,7 +16,7 @@ export function parsePolicy(raw: string) {
   if (Buffer.byteLength(raw,'utf8') > 8192) throw Error('Policy pack too large')
   const p: unknown = JSON.parse(raw)
   if (!exact(p,['schemaVersion','version','status','shared','general','majlis','mentors','review','limits']) ||
-      p.schemaVersion !== 1 || p.version !== '1.0.0-internal' || p.status !== 'internal-synthetic-only' ||
+      p.schemaVersion !== 1 || p.version !== '1.1.0-internal' || p.status !== 'internal-synthetic-only' ||
       !text(p.shared,600) || !text(p.general,400) || !text(p.majlis,450) || !text(p.review,400) ||
       !exact(p.mentors,mentorIds) || !mentorIds.every(id=>text(p.mentors && (p.mentors as Record<string,unknown>)[id],250)) ||
       !exact(p.limits,['maxHints','maxCalls','scope','stages','publicEnabled']) ||
