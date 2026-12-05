@@ -3,6 +3,8 @@ import assert from 'node:assert/strict'
 import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { randomUUID } from 'node:crypto'
+import { createCheckpointRepository } from '../server/ai/checkpoint-repository.ts'
 import { fileURLToPath } from 'node:url'
 import { compile } from '../server/ai/compile.ts'
 import { loadIndex } from '../server/ai/retrieval.ts'
@@ -13,7 +15,7 @@ import { IdentityFailure } from '../server/ai/identity.ts'
 const secret='0123456789abcdef'.repeat(4) // synthetic only
 const origin='https://jalees-example-staging.onrender.com'
 const host=new URL(origin).host
-async function setup(t,identityProvider){
+async function setup(t,identityProvider,checkpointRepository){
   const dir=await mkdtemp(join(tmpdir(),'jalees-stage-test-'))
   t.after(()=>rm(dir,{recursive:true,force:true}))
   const root=join(dir,'out')
@@ -27,7 +29,7 @@ async function setup(t,identityProvider){
     AI_ADULT_SYNTHETIC_TEST:'true',JALEES_STAGING_ORIGIN:origin,NEXT_PUBLIC_JALEES_STAGING_ORIGIN:origin,
     PORT:'10000',JALEES_STAGING_ACCESS_SECRET:secret})
   let now=100000
-  const app=await stagingApp({config,root,index:loadIndex(path),clock:()=>now,identityProvider})
+  const app=await stagingApp({config,root,index:loadIndex(path),clock:()=>now,identityProvider,checkpointRepository})
   t.after(()=>app.close())
   const get=(url,cookie,headers={})=>app.inject({method:'GET',url,headers:{host,...(cookie?{cookie}:{}),...headers}})
   const post=(url,payload,cookie,headers={})=>app.inject({method:'POST',url,payload,headers:{host,origin,
@@ -189,4 +191,112 @@ test('identity denial and outage fail closed; local logout survives remote failu
   assert.equal(out.statusCode,503)
   assert.match(String(out.headers['set-cookie']),/Max-Age=0/)
   assert.equal((await get('/__jalees/status',b)).statusCode,403)
+})
+
+
+test('persistent gateway saves only progress; retries, isolates, lists after relogin and deletes archived checkpoints',async t=>{
+  const actorA='00000000-0000-4000-8000-000000000061',actorB='00000000-0000-4000-8000-000000000062'
+  const tokens=new Map(),rows=new Map(),leases=new Map(),receipts=new Map(),commands=[]
+  let failCommit=false
+  const conflict=()=>{throw Object.assign(Error('synthetic database conflict'),{code:'40001'})}
+  const provider={
+    async login(email){
+      const subject=email.startsWith('a')?actorA:actorB,token=randomUUID()
+      const identity={subject,sessionId:randomUUID(),expiresAt:700000}
+      tokens.set(token,identity);return {identity,token}
+    },
+    async verify(token){if(!tokens.has(token))throw new IdentityFailure(403);return tokens.get(token)},
+    async logout(token){tokens.delete(token)}
+  }
+  const repository=createCheckpointRepository(async(sql,values)=>{
+    assert.equal(sql,'select jalees_private.runtime_checkpoint($1::uuid,$2::uuid,$3::timestamptz,$4::jsonb) as result')
+    const [owner,authSession,,serialized]=values
+    assert.ok([...tokens.values()].some(a=>a.subject===owner&&a.sessionId===authSession))
+    const c=JSON.parse(serialized);commands.push(c)
+    const answer=result=>({rows:[{result:structuredClone(result)}]})
+    if(c.op==='open'){
+      const row={id:randomUUID(),epoch:randomUUID(),owner_id:owner,kind:c.kind,
+        mentor:c.mentor??null,exercise_version:c.exercise??null,level:c.level??null,
+        stage:c.kind==='majlis'?'rapport':null,revision:0,attempts:0,hints_used:0,
+        lifecycle:'active',expires_at:new Date(86400000).toISOString()}
+      rows.set(row.id,row);return answer(row)
+    }
+    if(c.op==='list')return answer([...rows.values()].filter(r=>r.owner_id===owner))
+    if(c.op==='sweep')return answer({deleted:0})
+    const row=rows.get(c.id)
+    if(!row||row.owner_id!==owner||row.epoch!==c.epoch)conflict()
+    if(c.op==='begin'){
+      const previous=receipts.get(c.id+':'+c.request)
+      if(previous){
+        if(previous.digest!==c.digest||previous.revision!==row.revision||previous.revision!==c.revision+1)conflict()
+        return answer({kind:'replay',revision:previous.revision})
+      }
+      if(row.revision!==c.revision||leases.has(c.id))conflict()
+      const lease=randomUUID()
+      leases.set(c.id,{...c,lease,authSession});return answer({kind:'acquired',lease})
+    }
+    if(row.revision!==c.revision)conflict()
+    if(c.op==='delete'){rows.delete(c.id);leases.delete(c.id);return answer({deleted:true})}
+    const l=leases.get(c.id)
+    if(!l||l.lease!==c.lease||l.authSession!==authSession)conflict()
+    if(c.op==='cancel'){leases.delete(c.id);return answer({cancelled:true})}
+    if(c.op==='commit'){
+      if(failCommit)throw Error('synthetic unavailable')
+      row.revision++;row.stage=c.stage;row.attempts=c.attempts;row.hints_used=c.hints
+      row.lifecycle=c.complete?'completed':'active'
+      receipts.set(c.id+':'+l.request,{digest:l.digest,revision:row.revision})
+      leases.delete(c.id);return answer(row)
+    }
+    assert.fail('unexpected command')
+  },Buffer.alloc(32,3),()=>100000)
+  const {get,post}=await setup(t,provider,repository)
+  const form={'content-type':'application/x-www-form-urlencoded'}
+  async function login(email){
+    const r=await post('/__jalees/login',new URLSearchParams({secret,adult:'yes',email,password:'synthetic-password'}).toString(),undefined,form)
+    assert.equal(r.statusCode,303)
+    return String(r.headers['set-cookie']).split(';')[0]
+  }
+  const a=await login('a@example.invalid'),b=await login('b@example.invalid')
+  assert.equal((await get('/__jalees/progress')).statusCode,403)
+  const s=(await get('/__jalees/status',a)).json()
+  const input={epoch:s.epoch,id:'persist-general',revision:0,text:'ما معنى النهر في المشهد؟'}
+  failCommit=true
+  assert.equal((await post('/__jalees/message',input,a)).statusCode,503)
+  assert.equal((await get('/__jalees/status',a)).json().revision,0)
+  assert.equal(leases.size,0)
+  failCommit=false
+  const first=await post('/__jalees/message',input,a)
+  assert.equal(first.statusCode,200)
+  assert.deepEqual((await post('/__jalees/message',input,a)).json(),first.json())
+  assert.equal((await post('/__jalees/message',{...input,text:'أعرب الفاعل'},a)).statusCode,409)
+  const g=(await get('/__jalees/majlis',a)).json()
+  const start=await post('/__jalees/majlis/start',{epoch:g.epoch,mentor:'al-jahiz'},a)
+  assert.equal(start.statusCode,200)
+  const ready={epoch:g.epoch,session:start.json().session,revision:0,id:'persist-ready',action:'ready',text:'',evidence:''}
+  failCommit=true
+  assert.equal((await post('/__jalees/majlis/turn',ready,a)).statusCode,503)
+  assert.equal((await get('/__jalees/majlis',a)).json().current.stage,'rapport')
+  failCommit=false
+  const turn=await post('/__jalees/majlis/turn',ready,a)
+  assert.equal(turn.statusCode,200);assert.equal(turn.json().stage,'prior')
+  assert.deepEqual((await post('/__jalees/majlis/turn',ready,a)).json(),turn.json())
+  const archive=(await get('/__jalees/progress',a)).json()
+  assert.equal(archive.resumeMode,'progress-only')
+  assert.equal(archive.checkpoints.length,2)
+  assert.equal(archive.checkpoints.find(c=>c.kind==='majlis').stage,'prior')
+  assert.equal((await get('/__jalees/progress',b)).json().checkpoints.length,0)
+  const checkpoint=archive.checkpoints.find(c=>c.kind==='general')
+  const ref={id:checkpoint.id,epoch:checkpoint.epoch,revision:checkpoint.revision}
+  assert.equal((await post('/__jalees/progress/delete',ref,b)).statusCode,409)
+  assert.equal((await post('/__jalees/progress/delete',ref,a)).statusCode,409)
+  assert.equal((await post('/__jalees/logout','',a,form)).statusCode,303)
+  const fresh=await login('a@example.invalid')
+  assert.equal((await get('/__jalees/status',fresh)).json().revision,0)
+  assert.equal((await get('/__jalees/progress',fresh)).json().checkpoints.length,2)
+  assert.equal((await post('/__jalees/progress/delete',ref,fresh)).statusCode,200)
+  assert.equal((await get('/__jalees/progress',fresh)).json().checkpoints.length,1)
+  assert.ok(commands.filter(c=>c.op==='begin').every(c=>/^[0-9a-f]{64}$/.test(c.digest)))
+  assert.ok(!JSON.stringify(commands).includes(input.text))
+  assert.ok(!JSON.stringify(commands).includes('synthetic-password'))
+  assert.ok(!JSON.stringify(archive).includes('owner_id'))
 })
