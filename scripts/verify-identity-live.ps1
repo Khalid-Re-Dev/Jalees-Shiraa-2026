@@ -1,7 +1,8 @@
 # Manual AI-06B smoke test; use only the isolated synthetic development project.
 # Run in a dedicated PowerShell process. No credentials are written to disk.
+param([switch]$Checkpoint)
 $ErrorActionPreference = 'Stop'
-$names = @('JALEES_IDENTITY_MODE','JALEES_DEPLOYMENT_MODE','AI_PROVIDER','AI_LIVE','AI_ADULT_SYNTHETIC_TEST','JALEES_SUPABASE_URL','JALEES_SUPABASE_PUBLISHABLE_KEY','JALEES_TEST_SUBJECTS','JALEES_TEST_EMAIL_A','JALEES_TEST_PASSWORD_A','JALEES_TEST_SUBJECT_A','JALEES_TEST_EMAIL_B','JALEES_TEST_PASSWORD_B','JALEES_TEST_SUBJECT_B')
+$names = @('JALEES_IDENTITY_MODE','JALEES_DEPLOYMENT_MODE','AI_PROVIDER','AI_LIVE','AI_ADULT_SYNTHETIC_TEST','JALEES_SUPABASE_URL','JALEES_SUPABASE_PUBLISHABLE_KEY','JALEES_TEST_SUBJECTS','JALEES_TEST_EMAIL_A','JALEES_TEST_PASSWORD_A','JALEES_TEST_SUBJECT_A','JALEES_TEST_EMAIL_B','JALEES_TEST_PASSWORD_B','JALEES_TEST_SUBJECT_B','JALEES_CHECKPOINT_MODE','JALEES_CHECKPOINT_DB_URL','JALEES_CHECKPOINT_HMAC_KEY','JALEES_CHECKPOINT_CA_PEM')
 $previous = @{}
 foreach ($name in $names) {
     $previous[$name] = [Environment]::GetEnvironmentVariable($name, 'Process')
@@ -45,8 +46,25 @@ try {
     }
     if ($subjects[0] -eq $subjects[1]) { throw 'Two distinct accounts required' }
     Set-TestValue 'JALEES_TEST_SUBJECTS' ($subjects -join ',')
-    & node (Join-Path $PSScriptRoot 'verify-identity-live.mjs')
-    if ($LASTEXITCODE -ne 0) { throw 'Live Auth smoke did not pass; inspect Auth logs privately' }
+    if ($Checkpoint) {
+        Set-TestValue 'JALEES_CHECKPOINT_MODE' 'postgres-test'
+        $dbUrl = Read-PrivateValue 'Restricted executor session-pooler URL (NOT postgres/admin; no query string)'
+        Set-TestValue 'JALEES_CHECKPOINT_DB_URL' $dbUrl
+        $dbUrl = $null
+        $bytes = New-Object byte[] 32
+        $rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+        try { $rng.GetBytes($bytes) } finally { $rng.Dispose() }
+        Set-TestValue 'JALEES_CHECKPOINT_HMAC_KEY' ([BitConverter]::ToString($bytes).Replace('-', '').ToLowerInvariant())
+        [Array]::Clear($bytes, 0, $bytes.Length)
+        $caFile = Read-Host 'Supabase database CA certificate file path (empty to use system trust)'
+        if ($caFile) { Set-TestValue 'JALEES_CHECKPOINT_CA_PEM' (Get-Content -LiteralPath $caFile -Raw) }
+        else { [Environment]::SetEnvironmentVariable('JALEES_CHECKPOINT_CA_PEM', $null, 'Process') }
+        & node (Join-Path $PSScriptRoot 'verify-checkpoint-live.mjs')
+        if ($LASTEXITCODE -ne 0) { throw 'Live checkpoint smoke did not pass; inspect isolated database privately' }
+    } else {
+        & node (Join-Path $PSScriptRoot 'verify-identity-live.mjs')
+        if ($LASTEXITCODE -ne 0) { throw 'Live Auth smoke did not pass; inspect Auth logs privately' }
+    }
 }
 finally {
     foreach ($name in $names) {
