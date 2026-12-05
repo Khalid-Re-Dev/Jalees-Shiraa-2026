@@ -15,6 +15,7 @@ import { readStagingConfig } from './staging-config.ts'
 import { createIdentityProvider, readIdentityConfig, IdentityFailure } from './identity.ts'
 import type { IdentityGrant, IdentityProvider } from './identity.ts'
 import { durableTurn } from './checkpoint-repository.ts'
+import { connectCheckpointRepository, readCheckpointConfig } from './checkpoint-postgres.ts'
 import type { Checkpoint, CheckpointRepository, CheckpointRef } from './checkpoint-repository.ts'
 
 const cookieName='__Host-jalees_staging'
@@ -272,16 +273,20 @@ export async function launchStaging(env:NodeJS.ProcessEnv){
   const config=readStagingConfig(env)
   const identityConfig=readIdentityConfig(env)
   const identityProvider=identityConfig?createIdentityProvider(identityConfig):undefined
+  const checkpointConfig=readCheckpointConfig(env,identityConfig?.origin)
   const dir=await mkdtemp(join(tmpdir(),'jalees-staging-'))
+  let persistence:Awaited<ReturnType<typeof connectCheckpointRepository>>|undefined
   try{
     const path=join(dir,'pilot.json')
     await compile(fileURLToPath(new URL('../../knowledge/synthetic/pilot/',import.meta.url)),path)
-    const app=await stagingApp({config,root:fileURLToPath(new URL('../../out/',import.meta.url)),index:loadIndex(path),identityProvider})
+    persistence=checkpointConfig?await connectCheckpointRepository(checkpointConfig):undefined
+    const app=await stagingApp({config,root:fileURLToPath(new URL('../../out/',import.meta.url)),index:loadIndex(path),identityProvider,checkpointRepository:persistence?.repository})
+    app.addHook('onClose',async()=>{await persistence?.close()})
     app.addHook('onClose',async()=>{await rm(dir,{recursive:true,force:true})})
     try{await app.listen({host:'0.0.0.0',port:config.port})}
     catch(error){await app.close();throw error}
     return app
-  }catch(error){await rm(dir,{recursive:true,force:true});throw error}
+  }catch(error){await persistence?.close().catch(()=>{});await rm(dir,{recursive:true,force:true});throw error}
 }
 
 if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href){
