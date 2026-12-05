@@ -7,7 +7,7 @@ import type { Evidence, Scope } from './retrieval.ts'
 export type Turn = { id: string; revision: number; op: 'status' | 'message'; text: string }
 export type Reply = { text: string; kind?: string; source?: string; quote?: string; stage: number; revision: number; hintLevel?: number }
 export type History = { source: string; stage: number; quote?: string; domain?: string }
-export type State = { owner: string; lesson: string; stage: number; revision: number; history: History[];
+export type State = { owner: string; lesson: string; exerciseId?: string; stage: number; revision: number; history: History[];
   recent: Map<string,{fingerprint: string; reply: Reply}>; busy: boolean; hintLevel: number; attempts: number; scope?: Readonly<Scope> }
 export type Provider = (messages: {role: string; content: string}[], maxTokens: number, signal: AbortSignal) =>
   Promise<{content: string; usage?: {prompt_tokens: number; completion_tokens: number}}>

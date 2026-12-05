@@ -102,3 +102,7 @@ Baseline 6e81767 CI passed; user reported 65/65 and successful knowledge audit. 
 AI-04B passed 66 tests and CI. Added shared retrieval math with a separate in-memory editorial search, 21 paraphrase challenges, five controls, 15 mentor isolation checks and an offline report. No approval flags, live host or corpus changed. New CI pending. Human review, attribution/rights and independent held-out evaluation remain open.
 
 Measured 2a7ebe2 CI baseline: 28/42 general routing, 24/42 top-1, 26/42 expected-entry inclusion; correct-domain oracle 36/42 top-1 and 39/42 inclusion. Five controls and 15 isolation checks passed, no scope/budget violations. Added lexical cue families and regression test; remeasure before acceptance.
+
+## AI-04C.2 — local review pending
+
+At baseline 6a8bdde, combined Arabic retrieval top-1 was 35/42. Scoped expansion and definition ranking brought it to 38/42, with routing 41/42, inclusion 38/42 and paraphrases 21/21. Host-bound Majlis openings reached 3/3 offline. Original development top-1 is 17/21. All 71 tests, typecheck, lint, audit, evaluation, both mock benchmarks and production build passed locally. Audit remains release-blocked at zero approvals. See the [retrieval review](AI-04C-RETRIEVAL-REVIEW.md) for remaining misses and independent review gates.

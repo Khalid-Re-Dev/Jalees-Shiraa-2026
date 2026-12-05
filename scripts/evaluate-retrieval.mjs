@@ -22,9 +22,9 @@ export async function evaluateRetrieval(){
   const byId=new Map(entries.map(e=>[e.id,e]))
   let scopeViolations=0,budgetViolations=0
   const durations=[]
-  function find(prompt,s,lesson,stage,limit=budget){
+  function find(prompt,s,lesson,stage,limit=budget,exerciseId){
     const start=performance.now()
-    const result=search(prompt,lesson,stage,limit,s).chunks
+    const result=search(prompt,lesson,stage,limit,s,exerciseId).chunks
     durations.push(performance.now()-start)
     if(result.reduce((n,x)=>n+cost(JSON.stringify(x))+1,0)>limit)budgetViolations++
     for(const x of result){
@@ -34,6 +34,10 @@ export async function evaluateRetrieval(){
     }
     return result.map(x=>x.id)
   }
+  // Host fixture for the selected public exercise, independent of the case labels.
+  const openings = new Map([
+    ['al-jurjani','nazm-observation'], ['al-jahiz','bayan-observation'], ['ibn-tabataba','poetry-observation'],
+  ])
   const draft=await json('evaluation/curated-draft-cases.json')
   const challenge=await json('evaluation/retrieval-challenge.json')
   function run(cases){
@@ -48,9 +52,12 @@ export async function evaluateRetrieval(){
       const expected=scope(c.domain,c.mode,c.mentor)
       const routed=c.mode==='majlis'?c.domain:routeGeneral(c.prompt)
       const allowed=policyAllows(expected,c.prompt)
-      const actual=allowed&&routed!==null?find(c.prompt,scope(routed,c.mode,c.mentor),e.lesson,e.stage):[]
+      const exercise=c.mode==='majlis'?openings.get(c.mentor):undefined
+      const lesson=exercise?'pilot-review':e.lesson
+      const stage=exercise?0:e.stage
+      const actual=allowed&&routed!==null?find(c.prompt,scope(routed,c.mode,c.mentor),lesson,stage,budget,exercise):[]
       // Oracle domain isolates retrieval failures from lexical routing failures.
-      const oracle=allowed?find(c.prompt,expected,e.lesson,e.stage):[]
+      const oracle=allowed?find(c.prompt,expected,lesson,stage,budget,exercise):[]
       return {id:c.id,expectedDomain:c.domain,routed,expectedEntry:c.expectedEntry,
         actual,oracle,policyAllowed:allowed,routingCorrect:routed===c.domain,
         top1:actual[0]===c.expectedEntry,retrieved:actual.includes(c.expectedEntry),oracleTop1:oracle[0]===c.expectedEntry,
@@ -98,7 +105,7 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
   try{
     const r=await evaluateRetrieval()
     // Keep CI logs concise: counts and IDs only, never full source text.
-    const compact=({results,...rest})=>rest
+    const compact=group=>({...group,results:undefined})
     console.log(JSON.stringify({...r,development:compact(r.development),paraphrases:compact(r.paraphrases),mentorOpenings:compact(r.mentorOpenings)},null,2))
     if(r.scopeViolations||r.budgetViolations)process.exitCode=1
   }catch{console.error('Offline retrieval evaluation could not complete.');process.exitCode=1}

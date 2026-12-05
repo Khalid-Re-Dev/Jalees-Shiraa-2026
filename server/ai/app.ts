@@ -12,7 +12,7 @@ const requestSchema = {
     revision:{type:'integer',minimum:0},text:{type:'string',maxLength:4096}}
 }
 const hash = (text:string) => createHash('sha256').update(text).digest()
-type Options = { index: ReturnType<typeof loadIndex>; token:string; provider:Provider; lesson:string; mentor:string;
+type Options = { index: ReturnType<typeof loadIndex>; token:string; provider:Provider; lesson:string; mentor:string; exerciseId?:string;
   perMinute?:number; metrics?: (sample:Record<string,number|string|boolean|null>)=>void }
 
 export function createInternalPipeline(options: Pick<Options,'index'|'provider'|'perMinute'|'metrics'>) {
@@ -41,7 +41,7 @@ export function internalApp(options: Options) {
     reply.code(status).send(err instanceof Failure && err.diagnostic ? {kind,diagnostic:err.diagnostic} : {kind})
   })
   for (const mode of ['general','majlis'] as const) {
-    const state = session(principal,options.lesson,0,{mode,domain:'literature',mentor:mode === 'majlis' ? options.mentor : ''})
+    const state = session(principal,options.lesson,0,{mode,domain:'literature',mentor:mode === 'majlis' ? options.mentor : ''},mode === 'majlis' ? options.exerciseId : undefined)
     const kinds = ['status','insufficient_knowledge',...(mode === 'general' ? ['explanation','clarification'] : ['hint','feedback','question','guidance'])]
     const response = {type:'object',required:['kind','text','stage','revision'],additionalProperties:false,
       properties:{kind:{type:'string',enum:kinds},text:{type:'string'},stage:{type:'integer'},revision:{type:'integer'},

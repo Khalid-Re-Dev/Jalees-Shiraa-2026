@@ -45,9 +45,9 @@ function deadline<T>(promise: Promise<T>, signal: AbortSignal) {
 }
 
 // Host creates this object after authenticating the learner and loading trusted lesson state.
-export function session(owner: string, lesson: string, stage = 0, scope?: Scope): State {
+export function session(owner: string, lesson: string, stage = 0, scope?: Scope, exerciseId?: string): State {
   if (!owner || !lesson || !customStages[stage]) throw Error('Invalid session')
-  return { owner, lesson, stage, scope:scope && Object.freeze({...scope}), hintLevel:0, attempts:0, revision: 0, history: [], recent: new Map(), busy: false }
+  return { owner, lesson, exerciseId, stage, scope:scope && Object.freeze({...scope}), hintLevel:0, attempts:0, revision: 0, history: [], recent: new Map(), busy: false }
 }
 export function createPipeline({ index, provider, policy, metrics = () => {}, timeout = 4500,
   inputBudget = 4096, retrievalBudget = 1400, outputBudget = 512, perMinute = 30, outputBytes = outputBudget, inputTokens = 4096, countTokens = cost }: Options) {
@@ -134,7 +134,7 @@ export function createPipeline({ index, provider, policy, metrics = () => {}, ti
         timed('routing', () => request.op === 'status'),
         timed('retrieval', () => request.op === 'message' && !previous && selectedScope !== null &&
           !(state.scope?.mode === 'general' && isFollowup(request.text) && !state.history.at(-1)?.quote) ?
-          index.search(retrievalQuery(state,request.text), state.lesson, state.stage, retrievalBudget,selectedScope) : null)
+          index.search(retrievalQuery(state,request.text), state.lesson, state.stage, retrievalBudget,selectedScope,state.exerciseId) : null)
       ])
       timers.throwIfAborted()
       if (decision?.allow !== true || (state.scope && !policyAllows(state.scope,request.text))) throw new Failure(403)

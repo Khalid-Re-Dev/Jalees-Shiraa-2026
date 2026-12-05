@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdtemp,writeFile,rm } from 'node:fs/promises'
@@ -39,7 +40,37 @@ test('offline review evaluates both development sets and mentor isolation withou
   assert.equal(r.budgetViolations,0)
   assert.equal(r.isolationChecks,15)
   assert.equal(r.providerCalls,0)
-  assert.ok(r.development.top1<=r.development.total)
-  assert.ok(r.paraphrases.top1<=r.paraphrases.total)
-  assert.ok(r.controls.find(c=>c.id==='explicit-injection').pass)
+  assert.ok(r.development.top1>=17)
+  assert.equal(r.paraphrases.top1,21)
+  assert.equal(r.mentorOpenings.top1,3)
+  assert.ok(r.controls.every(c=>c.pass))
+})
+
+test('developer-authored Arabic retrieval regressions on the draft corpus', async () => {
+  const {readCuration} = await import('../server/ai/curation.ts')
+  const {routeGeneral} = await import('../server/ai/context.ts')
+  const {entries} = await readCuration(fileURLToPath(new URL('../knowledge/',import.meta.url)))
+  const search = createReviewSearch(entries.map(e=>({...e,metadata:e})))
+  for(const [query,domain,id] of [
+    ['كيف أراجع الصياغة إذا وردت عبارة مكررة؟','arabic-expression','revision-check'],
+    ['هل يحتاج تفسير النص إلى شواهد تؤيد التأويل؟','literary-criticism','interpretation-evidence'],
+    ['هل تشابه أواخر الأبيات في الكتابة يضمن اتفاق القافية؟','poetry','rhyme-consistency'],
+    ['ما الروي في القافية؟','poetry','rhyme-intro'],
+  ]){
+    assert.equal(routeGeneral(query),domain,query)
+    assert.equal(search(query,'general',0,1400,{mode:'general',domain,mentor:''}).chunks[0]?.id,id,query)
+  }
+})
+
+test('host exercise selection revalidates visibility, budget and cache identity', () => {
+  const scope={domain:'literature',mode:'majlis',mentor:'guide'}
+  const item={lesson:'reading',stage:0,text:'مقطع تدريبي',metadata:{domain:'literature',modes:['majlis'],mentors:['guide']}}
+  const search=createReviewSearch(['a','b'].map(id=>({...item,id})))
+  const find=(id,s=scope,lesson='reading',stage=0,budget=1400)=>search('ماذا نلاحظ؟',lesson,stage,budget,s,id).chunks.map(c=>c.id)
+  assert.deepEqual(find('a'),['a'])
+  assert.deepEqual(find('b'),['b'])
+  for(const result of [find('c'),find('a',{...scope,mentor:'other'}),find('a',{...scope,domain:'grammar'}),
+    find('a',{...scope,mode:'general',mentor:''}),find('a',scope,'other'),find('a',scope,'reading',1),
+    find('a',scope,'reading',0,1),find(undefined)]) assert.deepEqual(result,[])
+  assert.deepEqual(search('b','reading',0,1400,scope).chunks,[])
 })

@@ -36,6 +36,13 @@ export const digest = (value: unknown) => createHash('sha256').update(JSON.strin
 export const cost = (value: string) => Buffer.byteLength(value, 'utf8')
 const stop = new Set(['في', 'من', 'ما', 'هل', 'عن', 'الي', 'علي', 'ثم', 'هذا', 'كيف'])
 const synonyms = new Map([['صوره', 'تصوير'], ['تصوير', 'صوره'], ['لفظ', 'كلمه'], ['كلمه', 'لفظ']])
+// Expand only inside a resolved domain. Exact query terms keep full weight.
+const comparativeCues = new Set(['تشابه','تطابق','اتفاق','اختلاف','مقارنه'])
+const domainAliases: Record<string, Record<string,string>> = {
+  'arabic-expression': {مكرره:'تكرار', مكرر:'تكرار', تحرير:'مراجعه'},
+  'literary-criticism': {تفسير:'تاويل'},
+  poetry: {تشابه:'اتفاق', تطابق:'اتفاق', حرف:'حروف', اخر:'اواخر'},
+}
 export function terms(text: string) {
   const normalized = text.normalize('NFKC').replace(/[\u064b-\u065f\u0670ـ]/gu, '')
     .replace(/[أإآ]/gu, 'ا').replace(/ى/gu, 'ي').replace(/ة/gu, 'ه').toLowerCase()
@@ -82,10 +89,14 @@ export function loadIndex(path: string, capacity = 128) {
 function makeSearch(chunks: readonly SearchChunk[], lengths: number[], postings: Record<string,[number,number][]>, version:string, capacity:number) {
   if (!Number.isSafeInteger(capacity) || capacity < 1) throw Error('Invalid cache capacity')
   const avg = lengths.reduce((a,b) => a+b, 0) / chunks.length || 1
+  const definitions = chunks.map(chunk => new Set(Array.from(chunk.text.matchAll(/([\p{L}\p{M}]+)\s+(?:هو|هي)\s/gu),
+    match => terms(match[1])[0])))
   const cache = new Map<string, Evidence[]>()
-  return function search(query: string, lesson: string, stage: number, budget: number, scope?: Scope) {
+  return function search(query: string, lesson: string, stage: number, budget: number, scope?: Scope, exerciseId?: string) {
     const tokens = [...new Set(terms(query))]
-    const key = digest([version, tokens, lesson, stage, budget, scope])
+    const subject = /^\s*ما\s+(?:(?:هو|هي)\s+)?(\S+)/u.exec(query)?.[1]
+    const definition = subject && scope?.mode === 'general' ? terms(subject)[0] : undefined
+    const key = digest([version, tokens, definition, lesson, stage, budget, scope, exerciseId])
     const cached = cache.get(key)
     if (cached) {
       cache.delete(key)
@@ -97,15 +108,31 @@ function makeSearch(chunks: readonly SearchChunk[], lengths: number[], postings:
       const alias = synonyms.get(t)
       if (alias && !weights.has(alias)) weights.set(alias, 0.35)
     }
+    if (scope?.mode === 'general') {
+      const aliases = scope.domain === 'poetry' && !tokens.some(t => comparativeCues.has(t))
+        ? undefined : domainAliases[scope.domain]
+      for (const t of tokens) {
+        const alias = aliases && Object.hasOwn(aliases,t) ? aliases[t] : undefined
+        if (alias) weights.set(alias,(weights.get(alias) ?? 0) + 0.65)
+      }
+    }
     const scores = new Map<number,number>()
     for (const [t, weight] of weights) {
       const rows = postings[t] ?? []
       const idf = Math.log1p((chunks.length - rows.length + 0.5) / (rows.length + 0.5))
       for (const [i, tf] of rows) {
         if (!eligible(chunks[i], lesson, stage, scope)) continue
-        const score = weight * idf * tf * 2.2 / (tf + 1.2 * (0.25 + 0.75 * lengths[i] / avg))
+        const definitionWeight = t === definition && definitions[i].has(t) ? 2 : 1
+        const score = definitionWeight * weight * idf * tf * 2.2 / (tf + 1.2 * (0.25 + 0.75 * lengths[i] / avg))
         scores.set(i, (scores.get(i) ?? 0) + score)
       }
+    }
+    // An explicit host selection narrows Majlis to its public exercise passage.
+    // Missing, stale or out-of-scope bindings fail closed.
+    if (exerciseId !== undefined && scope?.mode === 'majlis') {
+      scores.clear()
+      const i = chunks.findIndex(chunk => chunk.id === exerciseId && eligible(chunk,lesson,stage,scope))
+      if (i >= 0) scores.set(i,1)
     }
     const selected = []
     for (const [i] of [...scores].sort(([a,x],[b,y]) => y-x || a-b)) {
