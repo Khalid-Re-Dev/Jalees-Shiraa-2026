@@ -85,7 +85,8 @@ export async function stagingApp({config,root:directory,index,clock=Date.now}:Op
     reply.code(status).send({kind:status===429?'quota_exhausted':status===408?'timeout':status===502?'invalid_generation':'rejected'})
   })
   app.addHook('onRequest',async(req,reply)=>{
-    reply.header('cache-control','private, no-store').header('referrer-policy','no-referrer')
+    // Native same-origin POST forms need a non-null Origin; never send a referrer cross-origin.
+    reply.header('cache-control','private, no-store').header('referrer-policy','same-origin')
       .header('x-content-type-options','nosniff').header('x-frame-options','DENY')
       .header('x-robots-tag','noindex, nofollow, noarchive')
       .header('content-security-policy',"frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'self'")
