@@ -64,3 +64,7 @@ Local checks on Node 24.22.3 passed strict type checking, lint, 33 tests, both s
 The internal Groq adapter selects qwen/qwen3.8-27b with JSON object output, hidden reasoning, reasoning effort none, temperature 0.2 by default and a 512-token ceiling. The mock remains the default. Live startup requires explicit adult synthetic-test access and synthetic-only indexed knowledge. The local smoke command uses an existing environment credential, fixed synthetic material and an ephemeral loopback server.
 
 PASS locally: typecheck, lint, 39 tests, loopback smoke with mock transport, both synthetic benchmarks, production build and static export checks. See AI-EVALUATION.md for measured latency, failures and the separate operator-reported direct request. NOT RUN: live application smoke, provider token calibration and educational quality review. Render and main are outside this release.
+
+## UX-02 assistant preview
+
+Added isolated /assistant route, synthetic local transport, reducer tests, responsive layout and event-driven mascot integration. No live credentials, storage, public API, policy activation, landing changes or deployment. See UX-02-ASSISTANT.md for review gates. CI and browser verification are separate from implementation.
