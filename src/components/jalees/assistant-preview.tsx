@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import { useEffect, useReducer, useRef, useState, useSyncExternalStore } from 'react'
 import { Mascot } from './mascot'
+import { ProgressArchive } from './progress-archive'
 import { Icon } from './icons'
 import { mascotFor } from '@/lib/jalees/mascot-state'
 import { previewFailurePrompt, previewLimit, previewMaxTurns, previewPrompts, previewReducer, previewResponse } from '@/lib/jalees/assistant-preview'
@@ -106,6 +107,7 @@ export function AssistantPreview() {
       <p className={styles.notice}><Icon name="shield" /> {local ? (localSession ? localLabel+(dynamicMock?' — اكتب سؤالًا اصطناعيًا من إنشائك. الإجابات محاكاة للاختبار.':' — تجربة بأسئلة اصطناعية محددة فقط.')+' للبالغين فقط. لا تدخل بيانات شخصية أو بيانات طلاب.' : 'جارٍ التحقق من جلسة الاختبار…') : 'معاينة محلية ببيانات اصطناعية وردود معدّة للاختبار. لا يوجد اتصال حي بالنموذج، ولا تُحفظ رسائلك أو تُرسل إلى خادم.'}</p>
       {local && localError && <p role="alert" className={styles.notice}>تعذّر الوصول إلى جلسة الاختبار. أعد تحميل الصفحة، وسجّل الدخول مجددًا إذا انتهت صلاحية جلسة الاختبار عبر الإنترنت.</p>}
       {staging && <form action="/__jalees/logout" method="post"><button className="secondary-button" type="submit">إنهاء الاختبار وتسجيل الخروج</button></form>}
+      {staging && localSession?.progressAvailable && <ProgressArchive key={localSession.epoch}/>}
       {needsReset && <p className={styles.notice}>توجد جلسة سابقة على الخادم. ابدأ محادثة جديدة قبل إرسال الأسئلة.</p>}
       <div className={styles.workspace}>
         <aside className={styles.sidebar} aria-label="خيارات المعاينة">

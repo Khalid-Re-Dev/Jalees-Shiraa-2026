@@ -184,3 +184,6 @@ AI-06D.2 commit 0493f1e: Production QA 47577919170 102/102, strict typecheck/lin
 
 ## AI-06D.3 — account browser candidate
 Baseline 9e118da all CI groups succeeded. Added independent account-browser job to Protected Staging QA (actual Chromium/export/PG17, actual migrations and identity adapter with a local signed-token Auth fixture). Covers two browser contexts, persistence and isolation, relogin/delete, external revocation and expiry. No cloud operations, dependencies or runtime changes. CI pending; not equivalent to actual Supabase account browser or Render acceptance. See AI-06D-SECURITY-QA.md.
+
+## AI-06D.4 — retention and archive candidate
+AI-06D.3 commit 03a23c2 passed all three CI workflows and four account browser markers (local signed Auth fixture, real Chromium and PostgreSQL). Added capability-gated progress-only archive panel in protected assistant, confirmed delete and owner expiry sweep, precise retention wording, browser/PG regression. No automatic global deletion, backups erasure, raw dialogue restore, live AI or cloud deployment. CI pending. See AI-06D-SECURITY-QA.md.

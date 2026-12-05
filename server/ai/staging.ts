@@ -94,7 +94,7 @@ export async function stagingApp({config,root:directory,index,clock=Date.now,ide
   }
   const handle=createPipeline({index,provider:mockProvider,policy:({principal})=>({allow:[...access.values()].some(a=>a.owner===principal && a.expires>clock())}),
     inputBudget:16384,inputTokens:4096,outputBudget:512,outputBytes:4096,countTokens:text=>Buffer.byteLength(text,'utf8')})
-  const snapshot=(value:Access)=>({epoch:value.epoch,revision:value.state.revision,mode:'staging-mock' as const})
+  const snapshot=(value:Access)=>({epoch:value.epoch,revision:value.state.revision,mode:'staging-mock' as const,...(checkpointRepository?{progressAvailable:true as const}:{})})
   app.addHook('onClose',async()=>{for(const key of access.keys())revoke(key)})
   app.addContentTypeParser('application/x-www-form-urlencoded',{parseAs:'string'},(_req,value,done)=>done(null,value))
   app.setErrorHandler((error,_req,reply)=>{
@@ -233,7 +233,7 @@ export async function stagingApp({config,root:directory,index,clock=Date.now,ide
       if(!value.identity)throw new Failure(403)
       const checkpoints=await checkpointRepository.list(value.identity.identity)
       await verifyAccess(req,value)
-      return {checkpoints,resumeMode:'progress-only'}
+      return {checkpoints,resumeMode:'progress-only',attachedIds:[value.checkpoint?.id,value.guided.checkpoint?.id].filter((id):id is string=>!!id)}
     })
     app.post<{Body:CheckpointRef}>('/__jalees/progress/delete',{schema:body({id:refSchema,epoch:refSchema,revision:{type:'integer',minimum:0,maximum:160}})},async req=>{
       const value=authorize(req)

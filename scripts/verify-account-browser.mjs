@@ -211,6 +211,9 @@ async function run(){
     assert.ok(ca?.httpOnly&&ca.secure&&ca.sameSite==='Strict'&&ca.path==='/')
     assert.ok(cb?.httpOnly&&cb.value!==ca.value)
     assert.deepEqual(await progress(a),[]);assert.deepEqual(await progress(b),[])
+    const archive=page=>page.getByRole('region',{name:'التقدم المحفوظ'})
+    await archive(a).getByRole('button',{name:'عرض التقدم',exact:true}).click()
+    await archive(a).getByText('لا يوجد تقدم محفوظ متاح.').waitFor()
     phase='THEME_AND_GENERAL'
     await theme(a);await theme(b)
     await ask(a)
@@ -218,6 +221,9 @@ async function run(){
     assert.deepEqual(await progress(b),[])
     const general=(await progress(a))[0]
     assert.equal(general.kind,'general');assert.equal(general.revision,1)
+    await archive(a).getByRole('button',{name:'تحديث التقدم'}).click()
+    await archive(a).getByRole('heading',{name:'المساعد الأدبي',exact:true}).waitFor()
+    assert.equal(await archive(a).getByRole('button',{name:'حذف التقدم',exact:true}).count(),0)
     const ref={id:general.id,epoch:general.epoch,revision:general.revision}
     assert.equal((await api(b,'progress/delete',ref)).status,409)
     assert.equal((await api(a,'progress/delete',ref)).status,409)
@@ -246,11 +252,29 @@ async function run(){
     assert.deepEqual(await progress(a),[general])
     assert.equal((await api(a,'status')).body.revision,0)
     assert.equal(await a.getByText('الشاهد التجريبي',{exact:true}).count(),0)
-    assert.equal((await api(a,'progress/delete',ref)).status,200)
+    await archive(a).getByRole('button',{name:'عرض التقدم',exact:true}).click()
+    await archive(a).getByRole('button',{name:'حذف التقدم',exact:true}).click()
+    await archive(a).getByRole('button',{name:'تأكيد الحذف'}).click()
+    await archive(a).getByText('لا يوجد تقدم محفوظ متاح.').waitFor()
     assert.deepEqual(await progress(a),[])
     assert.equal((await api(b,'progress/delete',{id:guided.id,epoch:guided.epoch,revision:guided.revision})).status,200)
     assert.deepEqual(await progress(b),[])
     console.log('ACCOUNT_BROWSER_ARCHIVE_RELOGIN_DELETE_PASS')
+    phase='RETENTION'
+    // The actual DB fixture advances checkpoint dates, not the browser clock.
+    // Create owner-scoped expired rows and dependents; leave a different owner intact.
+    const expiredA=randomUUID(),expiredB=randomUUID()
+    for(const [id,account] of [[expiredA,accounts[0]],[expiredB,accounts[1]]]){
+      await admin`insert into public.jalees_sessions(id,owner_id,kind,created_at,expires_at,revision) values (${id}::uuid,${account.subject}::uuid,'general',now()-interval '2 days',now()-interval '1 day',1)`
+      await admin`insert into jalees_private.turn_receipts(checkpoint_id,epoch,request_id,request_digest,revision) select id,epoch,'fixture',repeat('a',64),1 from public.jalees_sessions where id=${id}::uuid`
+    }
+    assert.deepEqual(await progress(a),[]);assert.deepEqual(await progress(b),[])
+    await archive(a).getByRole('button',{name:'تنظيف السجلات المنتهية'}).click()
+    await archive(a).getByText('تم تنظيف السجلات المنتهية لهذا الحساب: 1',{exact:true}).waitFor()
+    const [remaining]=await admin`select (select count(*)::int from public.jalees_sessions where id=${expiredA}::uuid) as own,(select count(*)::int from public.jalees_sessions where id=${expiredB}::uuid) as other,(select count(*)::int from jalees_private.turn_receipts where checkpoint_id=${expiredA}::uuid) as receipt`
+    assert.deepEqual({...remaining},{own:0,other:1,receipt:0})
+    assert.equal((await api(b,'progress/sweep',{})).body.deleted,1)
+    console.log('ACCOUNT_BROWSER_RETENTION_PASS')
     phase='REVOCATION'
     await admin`delete from auth.sessions where user_id=${accounts[1].subject}::uuid`
     assert.equal((await api(b,'status')).status,403)
