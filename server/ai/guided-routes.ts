@@ -43,7 +43,14 @@ export function registerScopedGuidedMajlis(app:FastifyInstance,resolveScope:(req
     const controller=new AbortController()
     const cancel=()=>controller.abort(new Failure(408))
     reply.raw.once('close',cancel)
-    try{return await session.turn(owner,req.body,signal?AbortSignal.any([signal,controller.signal]):controller.signal)}finally{reply.raw.off('close',cancel)}
+    try{
+      const result=await session.turn(owner,req.body,signal?AbortSignal.any([signal,controller.signal]):controller.signal)
+      if(signal){
+        const current=resolveScope(req)
+        if(current.owner!==owner || current.guided!==guided || current.signal?.aborted)throw new Failure(403)
+      }
+      return result
+    }finally{reply.raw.off('close',cancel)}
   })
   app.post<{Body:{epoch:string;session:string;revision:number}}>(prefix+'/reset',{schema:body({epoch:token,session:token,revision})},async req=>{
     const {guided}=check(req,req.body.epoch)

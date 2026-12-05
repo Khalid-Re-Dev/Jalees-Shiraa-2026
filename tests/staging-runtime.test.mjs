@@ -60,6 +60,8 @@ test('protected staging denies anonymous, foreign-origin and untrusted host acce
   assert.equal((await get('/__jalees/status',cookie,{origin:'https://foreign.example'})).statusCode,403)
   assert.equal((await get('/__jalees/status',cookie+'; '+cookie)).statusCode,403)
   assert.equal((await post('/__jalees/logout','',cookie,{origin:'https://foreign.example'})).statusCode,403)
+  assert.equal((await post('/__jalees/logout','',cookie,{origin:''})).statusCode,403)
+  assert.equal((await get('/assistant/%2e%2e/%2e%2e/private.txt',cookie)).statusCode,404)
 })
 test('staging general and guided sessions are isolated; stale epochs and revoked sessions are rejected',async t=>{
   const {get,post,login}=await setup(t)
@@ -101,4 +103,17 @@ test('staging caps login attempts and active sessions; expired credentials canno
   assert.equal((await get('/__jalees/status',cookies[0])).statusCode,403)
   const fresh=await login()
   assert.equal((await get('/__jalees/status',fresh)).statusCode,200)
+})
+
+test('authenticated logout is always available after session and global API quotas',async t=>{
+  const {get,post,login}=await setup(t)
+  const cookies=[]
+  for(let i=0;i<5;i++)cookies.push(await login())
+  for(let i=0;i<4;i++)for(let j=0;j<60;j++)
+    assert.equal((await get('/__jalees/status',cookies[i])).statusCode,200)
+  assert.equal((await get('/__jalees/status',cookies[4])).statusCode,429)
+  for(const cookie of cookies){
+    assert.equal((await post('/__jalees/logout','',cookie,{'content-type':'application/x-www-form-urlencoded'})).statusCode,303)
+    assert.equal((await get('/__jalees/status',cookie)).statusCode,403)
+  }
 })

@@ -104,7 +104,10 @@ export async function stagingApp({config,root:directory,index,clock=Date.now}:Op
       }
       throw new Failure(403)
     }
-    if(path.startsWith('/__jalees')){charge(globalRate,240);charge(value.rate,60)}
+    // Revocation must remain available even after a request quota is exhausted.
+    if(path.startsWith('/__jalees') && !(path==='/__jalees/logout' && req.method==='POST')){
+      charge(globalRate,240);charge(value.rate,60)
+    }
   })
   app.get('/healthz',async()=>({ok:true}))
   app.get('/__jalees/login',async(req,reply)=>reply.type('text/html; charset=utf-8')
@@ -145,9 +148,12 @@ export async function stagingApp({config,root:directory,index,clock=Date.now}:Op
     const cancel=()=>controller.abort(new Failure(408))
     reply.raw.once('close',cancel)
     const {id,revision,text}=req.body
-    try{return await handle({principal:value.owner,state:value.state,request:{id,revision,text,op:'message'},
-      signal:AbortSignal.any([controller.signal,value.abort.signal])})}
-    finally{reply.raw.off('close',cancel)}
+    try{
+      const result=await handle({principal:value.owner,state:value.state,request:{id,revision,text,op:'message'},
+        signal:AbortSignal.any([controller.signal,value.abort.signal])})
+      if(authorize(req)!==value)throw new Failure(403)
+      return result
+    }finally{reply.raw.off('close',cancel)}
   })
   registerScopedGuidedMajlis(app,req=>{
     const value=authorize(req)

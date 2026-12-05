@@ -20,6 +20,7 @@ async function request<T>(path:string,body?:object,signal?:AbortSignal):Promise<
 }
 export function GuidedQa({mentor,onMode}:{mentor?:string;onMode:(mode:'public'|'setup'|'session')=>void}){
   const [status,setStatus]=useState<Status|null>(null)
+  const [loadFailed,setLoadFailed]=useState(false)
   const [level,setLevel]=useState<View['level']>('foundation')
   const [text,setText]=useState(''),[quote,setQuote]=useState('')
   const [error,setError]=useState(''),[busy,setBusy]=useState(false)
@@ -28,11 +29,17 @@ export function GuidedQa({mentor,onMode}:{mentor?:string;onMode:(mode:'public'|'
   useEffect(()=>{
     if(!qaEnabled(location.origin,location.search))return
     const c=new AbortController()
-    void request<Status>('',undefined,c.signal).then(value=>{if(!c.signal.aborted)setStatus(value)}).catch(()=>{})
+    void request<Status>('',undefined,c.signal).then(value=>{if(!c.signal.aborted)setStatus(value)}).catch(()=>{
+      if(!c.signal.aborted && isStagingOrigin(location.origin))setLoadFailed(true)
+    })
     return ()=>{c.abort();controller.current?.abort()}
   },[])
-  useEffect(()=>{onMode(!status?'public':status.current?'session':'setup')},[status,onMode])
-  if(!status)return null
+  useEffect(()=>{onMode(!status?(loadFailed?'setup':'public'):status.current?'session':'setup')},[status,loadFailed,onMode])
+  if(!status)return loadFailed?<div role="alert" className={styles.notice}>
+    تعذّر تحميل المجلس المحمي. تحقق من اتصالك أو سجّل الدخول مجددًا إذا انتهت الجلسة.
+    <button className="secondary-button" onClick={()=>location.reload()}>إعادة المحاولة</button>
+    <button className="secondary-button" onClick={()=>location.assign('/__jalees/login')}>صفحة الدخول</button>
+  </div>:null
   const staging=isStagingOrigin(location.origin)
   const current=status.current
   async function run(path:string,body:object){
