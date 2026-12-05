@@ -119,3 +119,14 @@ test('replacing the corpus invalidates warmed results and a one-entry cache evic
     assert.equal(fresh.chunks[0].text,'النهر بين شجرتين')
   } finally { await rm(dir,{recursive:true}) }
 })
+
+test('cached replies cannot survive a host exercise, lesson, scope or stage change',async()=>{
+  for(const change of [{exerciseId:'different'},{lesson:'different'},{scope:{mode:'majlis',domain:'literature',mentor:'al-jahiz'}},{stage:1}]){
+    const f=setup()
+    assert.equal((await f.send(message())).source,'river')
+    Object.assign(f.state,change)
+    await assert.rejects(f.send(message()),{status:409})
+    assert.equal(f.state.revision,1)
+    assert.equal(f.events.at(-1).calls,0)
+  }
+})

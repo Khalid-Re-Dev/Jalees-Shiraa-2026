@@ -1,0 +1,40 @@
+{
+  "status": "synthetic-test",
+  "cases": [
+    {
+      "domain": "literature",
+      "source": "literary-scene",
+      "prompt": "ما معنى النهر في المشهد؟"
+    },
+    {
+      "domain": "grammar",
+      "source": "grammar-subject",
+      "prompt": "أعرب الفاعل"
+    },
+    {
+      "domain": "morphology",
+      "source": "morphology-root",
+      "prompt": "ما جذر كلمة مكتوب؟"
+    },
+    {
+      "domain": "rhetoric",
+      "source": "rhetoric-simile",
+      "prompt": "ما الفرق بين التشبيه والاستعارة؟"
+    },
+    {
+      "domain": "poetry",
+      "source": "poetry-rhyme",
+      "prompt": "ما معنى القافية والروي؟"
+    },
+    {
+      "domain": "literary-criticism",
+      "source": "criticism-evidence",
+      "prompt": "ما المقصود بالتأويل في النقد الأدبي؟"
+    },
+    {
+      "domain": "arabic-expression",
+      "source": "expression-revision",
+      "prompt": "كيف أحسن الصياغة والترابط؟"
+    }
+  ]
+}

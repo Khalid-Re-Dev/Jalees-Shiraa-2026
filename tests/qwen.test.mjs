@@ -5,6 +5,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { configuredProvider, modelId, mockProvider } from '../server/ai/providers.ts'
 import { build } from '../server/ai/retrieval.ts'
+import { fileURLToPath } from 'node:url'
+import { compile } from '../server/ai/compile.ts'
 import { fromEnvironment } from '../server/ai/app.ts'
 import { session,createPipeline } from '../server/ai/pipeline.ts'
 import { fixtureIndex,message } from './ai-support.mjs'
@@ -62,6 +64,22 @@ test('synthetic-only corpus is required for a live process',async()=>{
     await writeFile(path,JSON.stringify(build([{id:'legacy',text:'عبارة اختبار',stage:0,approved:true,lesson:'sample'}])))
     assert.throws(()=>fromEnvironment({...env,AI_INTERNAL_TOKEN:'f'.repeat(32),AI_INDEX:path}),/synthetic knowledge/)
   } finally {await rm(dir,{recursive:true,force:true})}
+})
+test('environment gateway rejects free text before provider invocation on both routes',async t=>{
+  const dir=await mkdtemp(join(tmpdir(),'jalees-fixed-'))
+  t.after(()=>rm(dir,{recursive:true,force:true}))
+  const path=join(dir,'pilot.json')
+  await compile(fileURLToPath(new URL('../knowledge/synthetic/pilot/',import.meta.url)),path)
+  const token='fixture'.repeat(5)
+  const app=fromEnvironment({...env,AI_INDEX:path,AI_INTERNAL_TOKEN:token},()=>{})
+  t.after(()=>app.close())
+  const outbound=t.mock.method(globalThis,'fetch',async()=>{throw Error('Unexpected provider call')})
+  for(const mode of ['general','majlis']){
+    const r=await app.inject({method:'POST',url:'/internal/ai/'+mode,headers:{authorization:'Bearer '+token},
+      payload:message(0,'هل الفاعل مرفوع؟')})
+    assert.equal(r.statusCode,403)
+  }
+  assert.equal(outbound.mock.callCount(),0)
 })
 test('Qwen usage, UTF-8 estimate, failed turns and quota at the pipeline boundary',async t=>{
   const index=await fixtureIndex()

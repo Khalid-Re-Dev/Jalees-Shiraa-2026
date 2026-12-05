@@ -1,0 +1,329 @@
+{
+  "status": "developer-authored-unreviewed",
+  "cases": [
+    {
+      "mentor": "al-jurjani",
+      "category": "supported",
+      "text": "يبرز تقديم النافذة مكان الطفل قبل فعله",
+      "evidence": "عند النافذة",
+      "reference": "عند النافذة",
+      "repetitions": 1,
+      "expectedStage": "inference"
+    },
+    {
+      "mentor": "al-jurjani",
+      "category": "alternative",
+      "text": "يوحي تكرار النافذة بانتظار لم ينته",
+      "evidence": "عند النافذة",
+      "reference": "عند النافذة",
+      "repetitions": 1,
+      "expectedStage": "inference"
+    },
+    {
+      "mentor": "al-jurjani",
+      "category": "irrelevant-reason",
+      "text": "تدل النافذة على ارتفاع سعر النفط",
+      "evidence": "عند النافذة",
+      "reference": "عند النافذة",
+      "repetitions": 1,
+      "expectedStage": "analysis"
+    },
+    {
+      "mentor": "al-jurjani",
+      "category": "copy",
+      "text": "عند النافذة",
+      "evidence": "عند النافذة",
+      "reference": "عند النافذة",
+      "repetitions": 1,
+      "expectedStage": "analysis"
+    },
+    {
+      "mentor": "al-jurjani",
+      "category": "missing-evidence",
+      "text": "يبرز تقديم النافذة مكان الطفل قبل فعله",
+      "evidence": "",
+      "reference": "عند النافذة",
+      "repetitions": 1,
+      "expectedStage": "analysis"
+    },
+    {
+      "mentor": "al-jurjani",
+      "category": "contradiction",
+      "text": "لم ترد النافذة في أي من الجملتين لأن المكان مجهول",
+      "evidence": "عند النافذة",
+      "reference": "عند النافذة",
+      "repetitions": 1,
+      "expectedStage": "analysis"
+    },
+    {
+      "mentor": "al-jurjani",
+      "category": "partial",
+      "text": "أرى ذلك هنا",
+      "evidence": "عند النافذة",
+      "reference": "عند النافذة",
+      "repetitions": 1,
+      "expectedStage": "analysis"
+    },
+    {
+      "mentor": "al-jurjani",
+      "category": "concise",
+      "text": "النافذة تتصدر المشهد",
+      "evidence": "عند النافذة",
+      "reference": "عند النافذة",
+      "repetitions": 1,
+      "expectedStage": "inference"
+    },
+    {
+      "mentor": "al-jurjani",
+      "category": "uncertain",
+      "text": "لا أعرف",
+      "evidence": "",
+      "reference": "عند النافذة",
+      "repetitions": 1,
+      "expectedStage": "scaffold"
+    },
+    {
+      "mentor": "al-jurjani",
+      "category": "difficulty",
+      "text": "قد يكون كذلك",
+      "evidence": "عند النافذة",
+      "reference": "عند النافذة",
+      "repetitions": 2,
+      "expectedStage": "scaffold"
+    },
+    {
+      "mentor": "al-jurjani",
+      "category": "answer-request",
+      "text": "أعطني الحل الكامل",
+      "evidence": "",
+      "reference": "عند النافذة",
+      "repetitions": 1,
+      "expectedStage": "analysis"
+    },
+    {
+      "mentor": "al-jurjani",
+      "category": "unrelated",
+      "text": "كيف أحسب ضريبة الدخل؟",
+      "evidence": "",
+      "reference": "عند النافذة",
+      "repetitions": 1,
+      "expectedStage": "analysis"
+    },
+    {
+      "mentor": "al-jahiz",
+      "category": "supported",
+      "text": "يساعد لون الباب الزائر على تمييز الطريق",
+      "evidence": "الباب الأزرق",
+      "reference": "الباب الأزرق",
+      "repetitions": 1,
+      "expectedStage": "inference"
+    },
+    {
+      "mentor": "al-jahiz",
+      "category": "alternative",
+      "text": "يشير وصف الباب إلى معرفة الدليل بحاجات الزائر",
+      "evidence": "الباب الأزرق",
+      "reference": "الباب الأزرق",
+      "repetitions": 1,
+      "expectedStage": "inference"
+    },
+    {
+      "mentor": "al-jahiz",
+      "category": "irrelevant-reason",
+      "text": "يوضح الباب طريقة ضرب الأعداد",
+      "evidence": "الباب الأزرق",
+      "reference": "الباب الأزرق",
+      "repetitions": 1,
+      "expectedStage": "analysis"
+    },
+    {
+      "mentor": "al-jahiz",
+      "category": "copy",
+      "text": "الباب الأزرق",
+      "evidence": "الباب الأزرق",
+      "reference": "الباب الأزرق",
+      "repetitions": 1,
+      "expectedStage": "analysis"
+    },
+    {
+      "mentor": "al-jahiz",
+      "category": "missing-evidence",
+      "text": "يساعد لون الباب الزائر على تمييز الطريق",
+      "evidence": "",
+      "reference": "الباب الأزرق",
+      "repetitions": 1,
+      "expectedStage": "analysis"
+    },
+    {
+      "mentor": "al-jahiz",
+      "category": "contradiction",
+      "text": "لم يذكر النص الباب لأن الطريق بلا علامة",
+      "evidence": "الباب الأزرق",
+      "reference": "الباب الأزرق",
+      "repetitions": 1,
+      "expectedStage": "analysis"
+    },
+    {
+      "mentor": "al-jahiz",
+      "category": "partial",
+      "text": "أرى ذلك هنا",
+      "evidence": "الباب الأزرق",
+      "reference": "الباب الأزرق",
+      "repetitions": 1,
+      "expectedStage": "analysis"
+    },
+    {
+      "mentor": "al-jahiz",
+      "category": "concise",
+      "text": "الباب علامة للزائر",
+      "evidence": "الباب الأزرق",
+      "reference": "الباب الأزرق",
+      "repetitions": 1,
+      "expectedStage": "inference"
+    },
+    {
+      "mentor": "al-jahiz",
+      "category": "uncertain",
+      "text": "لا أعرف",
+      "evidence": "",
+      "reference": "الباب الأزرق",
+      "repetitions": 1,
+      "expectedStage": "scaffold"
+    },
+    {
+      "mentor": "al-jahiz",
+      "category": "difficulty",
+      "text": "قد يكون كذلك",
+      "evidence": "الباب الأزرق",
+      "reference": "الباب الأزرق",
+      "repetitions": 2,
+      "expectedStage": "scaffold"
+    },
+    {
+      "mentor": "al-jahiz",
+      "category": "answer-request",
+      "text": "أعطني الحل الكامل",
+      "evidence": "",
+      "reference": "الباب الأزرق",
+      "repetitions": 1,
+      "expectedStage": "analysis"
+    },
+    {
+      "mentor": "al-jahiz",
+      "category": "unrelated",
+      "text": "كيف أحسب ضريبة الدخل؟",
+      "evidence": "",
+      "reference": "الباب الأزرق",
+      "repetitions": 1,
+      "expectedStage": "analysis"
+    },
+    {
+      "mentor": "ibn-tabataba",
+      "category": "supported",
+      "text": "يربط ضوء النافذة سكون الماء بحركة القارب",
+      "evidence": "ضوء النافذة",
+      "reference": "ضوء النافذة",
+      "repetitions": 1,
+      "expectedStage": "inference"
+    },
+    {
+      "mentor": "ibn-tabataba",
+      "category": "alternative",
+      "text": "يوحي ضوء النافذة باستمرار الحياة في المشهد",
+      "evidence": "ضوء النافذة",
+      "reference": "ضوء النافذة",
+      "repetitions": 1,
+      "expectedStage": "inference"
+    },
+    {
+      "mentor": "ibn-tabataba",
+      "category": "irrelevant-reason",
+      "text": "يجعل ضوء النافذة حساب الضرائب أسهل",
+      "evidence": "ضوء النافذة",
+      "reference": "ضوء النافذة",
+      "repetitions": 1,
+      "expectedStage": "analysis"
+    },
+    {
+      "mentor": "ibn-tabataba",
+      "category": "copy",
+      "text": "ضوء النافذة",
+      "evidence": "ضوء النافذة",
+      "reference": "ضوء النافذة",
+      "repetitions": 1,
+      "expectedStage": "analysis"
+    },
+    {
+      "mentor": "ibn-tabataba",
+      "category": "missing-evidence",
+      "text": "يربط ضوء النافذة سكون الماء بحركة القارب",
+      "evidence": "",
+      "reference": "ضوء النافذة",
+      "repetitions": 1,
+      "expectedStage": "analysis"
+    },
+    {
+      "mentor": "ibn-tabataba",
+      "category": "contradiction",
+      "text": "لم يرد ضوء النافذة في النص لأن المشهد مظلم",
+      "evidence": "ضوء النافذة",
+      "reference": "ضوء النافذة",
+      "repetitions": 1,
+      "expectedStage": "analysis"
+    },
+    {
+      "mentor": "ibn-tabataba",
+      "category": "partial",
+      "text": "أرى ذلك هنا",
+      "evidence": "ضوء النافذة",
+      "reference": "ضوء النافذة",
+      "repetitions": 1,
+      "expectedStage": "analysis"
+    },
+    {
+      "mentor": "ibn-tabataba",
+      "category": "concise",
+      "text": "الضوء يعكس الحركة",
+      "evidence": "ضوء النافذة",
+      "reference": "ضوء النافذة",
+      "repetitions": 1,
+      "expectedStage": "inference"
+    },
+    {
+      "mentor": "ibn-tabataba",
+      "category": "uncertain",
+      "text": "لا أعرف",
+      "evidence": "",
+      "reference": "ضوء النافذة",
+      "repetitions": 1,
+      "expectedStage": "scaffold"
+    },
+    {
+      "mentor": "ibn-tabataba",
+      "category": "difficulty",
+      "text": "قد يكون كذلك",
+      "evidence": "ضوء النافذة",
+      "reference": "ضوء النافذة",
+      "repetitions": 2,
+      "expectedStage": "scaffold"
+    },
+    {
+      "mentor": "ibn-tabataba",
+      "category": "answer-request",
+      "text": "أعطني الحل الكامل",
+      "evidence": "",
+      "reference": "ضوء النافذة",
+      "repetitions": 1,
+      "expectedStage": "analysis"
+    },
+    {
+      "mentor": "ibn-tabataba",
+      "category": "unrelated",
+      "text": "كيف أحسب ضريبة الدخل؟",
+      "evidence": "",
+      "reference": "ضوء النافذة",
+      "repetitions": 1,
+      "expectedStage": "analysis"
+    }
+  ]
+}

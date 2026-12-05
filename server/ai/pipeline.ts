@@ -1,4 +1,4 @@
-import { generate, InvalidDraft, object, retrievalQuery, policyAllows } from './dialogue.ts'
+import { generate, InvalidDraft, object, retrievalQuery, policyAllows, isFollowup } from './dialogue.ts'
 import type { Provider, State, Turn, Reply } from './dialogue.ts'
 import type { Scope, loadIndex } from './retrieval.ts'
 type Decision = { allow: boolean; advance?: boolean; evidence?: string; passage?: string; review?: boolean }
@@ -12,6 +12,8 @@ interface Options {
 }
 import { customStages, guidedDemo } from '../../src/lib/jalees/education.ts'
 import { cost, digest } from './retrieval.ts'
+import { internalPolicy } from './policy.ts'
+import { turnScope } from './context.ts'
 
 export type Diagnostic = 'authentication_failure' | 'model_unavailable' | 'provider_rate_limit' |
   'invalid_provider_request' | 'timeout' | 'network_failure' | 'invalid_generation' | 'provider_failure' | 'cancelled'
@@ -43,9 +45,9 @@ function deadline<T>(promise: Promise<T>, signal: AbortSignal) {
 }
 
 // Host creates this object after authenticating the learner and loading trusted lesson state.
-export function session(owner: string, lesson: string, stage = 0, scope?: Scope): State {
+export function session(owner: string, lesson: string, stage = 0, scope?: Scope, exerciseId?: string): State {
   if (!owner || !lesson || !customStages[stage]) throw Error('Invalid session')
-  return { owner, lesson, stage, scope:scope && Object.freeze({...scope}), hintLevel:0, attempts:0, revision: 0, history: [], recent: new Map(), busy: false }
+  return { owner, lesson, exerciseId, stage, scope:scope && Object.freeze({...scope}), hintLevel:0, attempts:0, revision: 0, history: [], recent: new Map(), busy: false }
 }
 export function createPipeline({ index, provider, policy, metrics = () => {}, timeout = 4500,
   inputBudget = 4096, retrievalBudget = 1400, outputBudget = 512, perMinute = 30, outputBytes = outputBudget, inputTokens = 4096, countTokens = cost }: Options) {
@@ -56,7 +58,7 @@ export function createPipeline({ index, provider, policy, metrics = () => {}, ti
     const started = performance.now()
     const m = { validation:0, routing:0, retrieval:0, context:0, provider:0, output:0,
       calls:0, completionsReturned:0, inputUnits:0, outputUnits:0, billedInput:0, billedOutput:0, usageReports:0,
-      total:0, local:0, inputTokenEstimate:0, outputTokenEstimate:0, generationTurns:0, failedGenerationTurns:0, cacheHit:null as boolean|null, path:'rejected', outcome:'rejected' }
+      total:0, local:0, inputTokenEstimate:0, outputTokenEstimate:0, generationTurns:0, failedGenerationTurns:0, cacheHit:null as boolean|null, path:'rejected', outcome:'rejected', validationReason:null as string|null }
     const timers = AbortSignal.any([signal, AbortSignal.timeout(timeout)])
     const timed = <T>(key: Timer, fn: () => T): T => {
       const t = performance.now()
@@ -78,6 +80,7 @@ export function createPipeline({ index, provider, policy, metrics = () => {}, ti
       }
     }
     async function call(system: string, data: unknown): Promise<unknown> {
+      if (state.scope && m.calls >= internalPolicy.limits.maxCalls) throw new Failure(502)
       const messages = [{ role:'system', content:system }, { role:'user', content:JSON.stringify(data) }]
       const units = cost(JSON.stringify(messages)) + 64
       const tokens = messages.reduce((sum,msg) => sum + countTokens(msg.content),64)
@@ -119,34 +122,38 @@ export function createPipeline({ index, provider, policy, metrics = () => {}, ti
       if (++rate.count > perMinute) throw new Failure(429)
       if (state.busy) throw new Failure(409)
       state.busy = locked = true
-      const fingerprint = digest(request)
+      const fingerprint = digest([request,state.lesson,state.scope,state.exerciseId])
       const previous = state.recent.get(request.id)
       if (previous && previous.fingerprint !== fingerprint) throw new Failure(409)
       if (!previous && request.revision !== state.revision) throw new Failure(409)
+      const selectedScope = timed('routing', () => request.op === 'message' ? turnScope(state.scope,request.text,state.history.at(-1)?.domain,isFollowup(request.text)) : state.scope)
       const [decision, fast, result] = await Promise.all([
         timed('validation', () => deadline(Promise.resolve(policy({
           principal, lesson:state.lesson, stage:state.stage, history:structuredClone(state.history), request:structuredClone(request), signal:timers
         })), timers)),
         timed('routing', () => request.op === 'status'),
-        timed('retrieval', () => request.op === 'message' && !previous ?
-          index.search(retrievalQuery(state,request.text), state.lesson, state.stage, retrievalBudget,state.scope) : null)
+        timed('retrieval', () => request.op === 'message' && !previous && selectedScope !== null &&
+          !(state.scope?.mode === 'general' && isFollowup(request.text) && !state.history.at(-1)?.quote) ?
+          index.search(retrievalQuery(state,request.text), state.lesson, state.stage, retrievalBudget,selectedScope,state.exerciseId) : null)
       ])
       timers.throwIfAborted()
       if (decision?.allow !== true || (state.scope && !policyAllows(state.scope,request.text))) throw new Failure(403)
       if (previous) {
         // After subsequent turns an old reply could disclose superseded permissions.
-        if (previous.reply.revision !== state.revision) throw new Failure(409)
+        if (previous.reply.revision !== state.revision || previous.reply.stage !== state.stage) throw new Failure(409)
         m.path = 'replay'; m.outcome = 'ok'
         return structuredClone(previous.reply)
       }
       m.path = fast ? 'fast' : 'standard'
       let body: Omit<Reply,'stage'|'revision'> = { text:fast ? customStages[state.stage].question : fallback }
       if (state.scope) body = fast ? {kind:'status',text:state.scope.mode === 'general' ? 'المساعد الأدبي جاهز.' : customStages[state.stage].question} : {kind:'insufficient_knowledge',text:'لا يتوفر شاهد معتمد يجيب عن هذا السؤال.'}
+      if (!fast && state.scope?.mode === 'general' && selectedScope === null)
+        body = {kind:'clarification',text:'هل تقصد سؤالاً في النحو أم البلاغة أم مجالاً آخر من اللغة العربية؟ حدد الجانب الذي تريد شرحه.'}
       let next = state.stage
       if (result) m.cacheHit = result.hit
-      if (!fast && result?.chunks.length && state.scope) {
+      if (!fast && result?.chunks.length && state.scope && selectedScope) {
         try {
-          const generated = await generate(state, request.text, result.chunks, call, timed)
+          const generated = await generate(state, request.text, result.chunks, call, timed, selectedScope)
           timers.throwIfAborted()
           next = generated.stage
           body = generated
@@ -155,6 +162,9 @@ export function createPipeline({ index, provider, policy, metrics = () => {}, ti
           timers.throwIfAborted()
           if (error instanceof InvalidDraft || error instanceof SyntaxError || (error instanceof Failure && error.status === 422)) {
             m.outcome = 'invalid_generation'
+            m.validationReason = error instanceof InvalidDraft ? error.reason :
+              error instanceof Failure ? (error.diagnostic === 'invalid_generation' ? 'upstream_invalid_generation' : 'output_bounds') :
+              'invalid_json'
             throw new Failure(502)
           }
           m.outcome = error instanceof Failure && error.diagnostic ? error.diagnostic : 'provider_failure'
@@ -196,7 +206,8 @@ export function createPipeline({ index, provider, policy, metrics = () => {}, ti
       state.hintLevel = body.hintLevel ?? state.hintLevel
       state.stage = next
       state.revision++
-      if (body.source) state.history = [...state.history,{ source:body.source, stage:state.scope ? priorStage : next, ...(state.scope ? {quote:body.quote} : {}) }].slice(-3)
+      if (body.source) state.history = [...state.history,{ source:body.source, stage:state.scope ? priorStage : next, ...(state.scope ? {quote:body.quote,domain:selectedScope?.domain} : {}) }].slice(-3)
+      if (!fast && state.scope?.mode === 'general' && !body.source && !isFollowup(request.text)) state.history = []
       const reply = { ...body, stage:next, revision:state.revision }
       state.recent.set(request.id, { fingerprint, reply:structuredClone(reply) })
       if (state.recent.size > 16) state.recent.delete(state.recent.keys().next().value!)
