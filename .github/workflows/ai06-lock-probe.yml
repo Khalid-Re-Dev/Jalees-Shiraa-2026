@@ -1,0 +1,22 @@
+name: AI-06 dependency lock probe
+on:
+  push:
+    branches: [feat/ai-06-identity-persistence]
+    paths: ['.github/workflows/ai06-lock-probe.yml']
+permissions:
+  contents: read
+jobs:
+  generate:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+      - uses: pnpm/action-setup@v4
+      - name: Resolve pinned PostgreSQL driver without running install scripts
+        run: |
+          pnpm add --save-exact --lockfile-only --ignore-scripts postgres@4.2.0
+          echo AI06_LOCK_DIFF_START
+          git diff -- package.json pnpm-lock.yaml
+          echo AI06_LOCK_DIFF_END
