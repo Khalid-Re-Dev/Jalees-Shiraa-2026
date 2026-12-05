@@ -42,13 +42,19 @@ test('password login validates the same access token remotely and discards refre
       assert.deepEqual(JSON.parse(init.body),{email:'synthetic@example.invalid',password:'synthetic-password'})
       return response({access_token:value,refresh_token:'never-return-this',user:{id:other}})
     }
+    if(url===origin+'/rest/v1/rpc/jalees_auth_session_active'){
+      assert.equal(init.headers.Authorization,'Bearer '+value)
+      assert.equal(init.method,'POST')
+      assert.equal(init.body,'{}')
+      return response(true)
+    }
     assert.equal(url,origin+'/auth/v1/user')
     assert.equal(init.headers.Authorization,'Bearer '+value)
     return response({...user,user_metadata:{role:'admin',owner_id:other}})
   },()=>now)
   const grant=await provider.login('synthetic@example.invalid','synthetic-password')
   assert.deepEqual(grant,{identity:{subject,sessionId,expiresAt:now+600000},token:value})
-  assert.equal(calls.length,2)
+  assert.equal(calls.length,3)
   assert.ok(!JSON.stringify(grant).includes('never-return-this'))
 })
 test('malformed, expired, anonymous, wrong issuer, wrong role and nonallowlisted JWTs fail before network',async()=>{
@@ -85,4 +91,20 @@ test('logout requests only current Supabase session and never global revocation'
     return new Response(null,{status:204})
   },()=>now)
   await provider.logout(value)
+})
+
+test('live session RPC denies revoked identities and fails closed on outage',async()=>{
+  for(const [rpc,status] of [[response(false),403],[response(null),403],[response({},403),403],[response({},503),503]]){
+    const provider=createIdentityProvider(settings,async(url)=>url.endsWith('/user')?response(user):rpc,()=>now)
+    await assert.rejects(provider.verify(token()),failure(status))
+  }
+})
+test('identity rejects token expiration during live session RPC',async()=>{
+  let clock=now
+  const provider=createIdentityProvider(settings,async(url)=>{
+    if(url.endsWith('/user'))return response(user)
+    clock+=601000
+    return response(true)
+  },()=>clock)
+  await assert.rejects(provider.verify(token()),failure(403))
 })
