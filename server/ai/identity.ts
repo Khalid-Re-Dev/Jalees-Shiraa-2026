@@ -36,10 +36,10 @@ export function readIdentityConfig(env:NodeJS.ProcessEnv):Settings|undefined {
 
 export function createIdentityProvider(settings:Settings,transport:typeof fetch=fetch,clock:()=>number=Date.now){
   const issuer=settings.origin+'/auth/v1'
-  async function call(path:string,init:RequestInit={}){
+  async function call(path:string,init:RequestInit={},base=issuer){
     let response:Response
     try{
-      response=await transport(issuer+path,{...init,redirect:'error',cache:'no-store',
+      response=await transport(base+path,{...init,redirect:'error',cache:'no-store',
         signal:AbortSignal.timeout(5000),headers:{apikey:settings.publishableKey,...init.headers}})
     }catch{throw new IdentityFailure(503)}
     if(!response.ok)throw new IdentityFailure(response.status===429?429:response.status>=500?503:403)
@@ -62,6 +62,14 @@ export function createIdentityProvider(settings:Settings,transport:typeof fetch=
     const user=await json('/user',{headers:{Authorization:'Bearer '+token}})
     if(user.id!==claims.sub || user.is_anonymous!==false || user.role!=='authenticated' ||
       claims.exp*1000<=clock())throw new IdentityFailure(403)
+    // Validate the live session, not just the signature. The invoker RPC
+    // accepts no caller-selected owner or session and uses this exact JWT.
+    const activeResponse=await call('/rpc/jalees_auth_session_active',{
+      method:'POST',headers:{Authorization:'Bearer '+token,'content-type':'application/json'},body:'{}'
+    },settings.origin+'/rest/v1')
+    let active:unknown
+    try{active=await activeResponse.json()}catch{throw new IdentityFailure(503)}
+    if(active!==true || claims.exp*1000<=clock())throw new IdentityFailure(403)
     return {subject:claims.sub,sessionId:claims.session_id,expiresAt:claims.exp*1000}
   }
   async function login(email:string,password:string):Promise<IdentityGrant>{
