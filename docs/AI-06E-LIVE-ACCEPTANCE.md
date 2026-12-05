@@ -1,0 +1,11 @@
+# AI-06E.4 — Live protected account acceptance (pending)
+
+Test only https://jalees-shiraa-2026-staging.onrender.com/ at deploy dep-dca9r8t9el5s738m4fv0, commit ed95b892c44efcf96c3d8836c01ebd5744202bfe. Existing two synthetic adult test accounts only. Never share operator code, passwords, cookies, access tokens, raw logs or personal data. No additional service, charge, public deployment, real AI or student access.
+
+1. In a private browser window visit /healthz (expect HTTP success); open /assistant/ logged out (expect protected login); verify login asks operator code, synthetic email, password and adult confirmation. Use new operator code privately. No assumption that prior code was rotated until new login succeeds. Do not deliberately send old leaked code.
+2. Account A: sign in; ask a synthetic literary question in assistant, verify mock response and open progress archive; note count/revision only. Log out. Reopen A and verify archive progress exists, previous dialogue not restored. Do not delete yet.
+3. Account B: use separate browser profile or independent private session (not another tab sharing cookies). Sign in; verify no A progress; start synthetic Al-Jahiz majlis and progress through ready/prior/observation; note stage only. Verify B archive in assistant; reset council to detach. Log out.
+4. Return A: confirm only its own archive; delete detached progress after confirmation. Return B: delete its own detached archive. Log out both. If browser test fails, stop and report step + sanitized error only. Agent checks aggregate data state; do not delete arbitrary data or change passwords on failure.
+5. Report health, access, A/B, archive, cleanup outcomes without screenshots of secrets. Actual signed JWT expiry and revocation under hosted Auth, secure cookie/header details and externally concurrent request checks must be independently verified or recorded as outstanding; fixture CI not a replacement.
+
+Stage deployment is live; actual acceptance remains pending. Free-plan usage safeguards remain operator-reported. For failure do not blindly rollback to previously exposed access secret; use documented recovery/suspension only for staging. No real-data backup restore or automatic global expiry deletion guarantee.
