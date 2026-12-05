@@ -55,7 +55,7 @@ export async function connectCheckpointRepository(config:Config){
       `
       return rows[0]
     })
-    if(!check||check.role!==role||check.allowed!==true||check.direct_access!==false||check.admin!==false)throw Error('Checkpoint role rejected')
+    if(!check||check.role!==role||check.allowed!==true||check.direct_access!==false||check.admin!==false)throw Error('CHECKPOINT_DB_ROLE')
     const repository=createCheckpointRepository(async (query,values)=>{
       if(query!==statement||values.length!==4||values.some(v=>typeof v!=='string'))throw Error('Checkpoint query rejected')
       const [owner,session,expiry,command]=values as string[]
@@ -67,8 +67,15 @@ export async function connectCheckpointRepository(config:Config){
       })
     },config.key)
     return {repository,close}
-  }catch{
+  }catch(error){
     await close().catch(()=>{})
-    throw Error('Protected checkpoint connection failed')
+    const e=error as {code?:string;message?:string}|undefined
+    // Only fixed diagnostic categories escape this boundary; never raw driver details.
+    const code=e?.code??''
+    const safe=e?.message==='CHECKPOINT_DB_ROLE'?'CHECKPOINT_DB_ROLE':
+      ['28P01','28000'].includes(code)?'CHECKPOINT_DB_AUTH':
+      ['CERT_HAS_EXPIRED','SELF_SIGNED_CERT_IN_CHAIN','DEPTH_ZERO_SELF_SIGNED_CERT','UNABLE_TO_VERIFY_LEAF_SIGNATURE','UNABLE_TO_GET_ISSUER_CERT_LOCALLY','ERR_TLS_CERT_ALTNAME_INVALID'].includes(code)?'CHECKPOINT_DB_TLS':
+      ['CONNECT_TIMEOUT','ETIMEDOUT','57014'].includes(code)?'CHECKPOINT_DB_TIMEOUT':'CHECKPOINT_DB_OTHER'
+    throw Error(safe)
   }
 }

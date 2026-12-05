@@ -1,6 +1,13 @@
 # Manual AI-06B smoke test; use only the isolated synthetic development project.
 # Run in a dedicated PowerShell process. No credentials are written to disk.
-param([switch]$Checkpoint)
+param(
+    [switch]$Checkpoint,
+    [string]$Origin,
+    [string]$EmailA, [string]$SubjectA,
+    [string]$EmailB, [string]$SubjectB,
+    [string]$PoolerHost,
+    [string]$CaPath
+)
 $ErrorActionPreference = 'Stop'
 $names = @('JALEES_IDENTITY_MODE','JALEES_DEPLOYMENT_MODE','AI_PROVIDER','AI_LIVE','AI_ADULT_SYNTHETIC_TEST','JALEES_SUPABASE_URL','JALEES_SUPABASE_PUBLISHABLE_KEY','JALEES_TEST_SUBJECTS','JALEES_TEST_EMAIL_A','JALEES_TEST_PASSWORD_A','JALEES_TEST_SUBJECT_A','JALEES_TEST_EMAIL_B','JALEES_TEST_PASSWORD_B','JALEES_TEST_SUBJECT_B','JALEES_CHECKPOINT_MODE','JALEES_CHECKPOINT_DB_URL','JALEES_CHECKPOINT_HMAC_KEY','JALEES_CHECKPOINT_CA_PEM')
 $previous = @{}
@@ -17,7 +24,8 @@ function Read-PrivateValue([string]$Prompt) {
 }
 try {
     $null = Get-Command node -ErrorAction Stop
-    $origin = Read-Host 'Isolated development Supabase project URL (https://...supabase.co)'
+    if (-not $Origin) { $Origin = Read-Host 'Isolated development Supabase project URL (https://...supabase.co)' }
+    $origin = $Origin
     if ($origin -notmatch '^https://[a-z0-9]{20}\.supabase\.co$') { throw 'Invalid development project URL' }
     $approval = Read-Host 'Confirm this is the isolated FREE development project and both users are synthetic (type YES)'
     if ($approval -cne 'YES') { throw 'Synthetic test not confirmed' }
@@ -33,8 +41,11 @@ try {
     $key = $null
     $subjects = @()
     foreach ($suffix in @('A','B')) {
-        $email = Read-Host "Synthetic account $suffix email"
-        $subject = Read-Host "Synthetic account $suffix User UID"
+        $email = if ($suffix -eq 'A') { $EmailA } else { $EmailB }
+        $subject = if ($suffix -eq 'A') { $SubjectA } else { $SubjectB }
+        if (-not $email) { $email = Read-Host "Synthetic account $suffix email" }
+        if (-not $subject) { $subject = Read-Host "Synthetic account $suffix User UID" }
+        if ($email -notmatch '^[^\s@]+@[^\s@]+\.[^\s@]+$') { throw 'Invalid synthetic email' }
         if ($subject -notmatch '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$') { throw 'Invalid user UID' }
         $subject = $subject.ToLowerInvariant()
         $subjects += $subject
@@ -48,7 +59,16 @@ try {
     Set-TestValue 'JALEES_TEST_SUBJECTS' ($subjects -join ',')
     if ($Checkpoint) {
         Set-TestValue 'JALEES_CHECKPOINT_MODE' 'postgres-test'
-        $dbUrl = Read-PrivateValue 'Restricted executor session-pooler URL (NOT postgres/admin; no query string)'
+        if ($PoolerHost) {
+            if ($PoolerHost -cnotmatch '^[a-z0-9-]+\.pooler\.supabase\.com$') { throw 'Invalid Session pooler hostname' }
+            $dbPassword = Read-PrivateValue 'Restricted executor password (NOT admin; 32-256 characters)'
+            if ($dbPassword.Length -lt 32 -or $dbPassword.Length -gt 256 -or $dbPassword -match '[\x00-\x1f\x7f]') { $dbPassword = $null; throw 'Restricted executor password must be 32-256 characters without control characters' }
+            $projectRef = ([uri]$origin).Host.Split('.')[0]
+            $dbUrl = 'postgresql://jalees_checkpoint_executor.' + $projectRef + ':' + [uri]::EscapeDataString($dbPassword) + '@' + $PoolerHost + ':5432/postgres'
+            $dbPassword = $null
+        } else {
+            $dbUrl = Read-PrivateValue 'Restricted executor session-pooler URL (NOT postgres/admin; no query string)'
+        }
         Set-TestValue 'JALEES_CHECKPOINT_DB_URL' $dbUrl
         $dbUrl = $null
         $bytes = New-Object byte[] 32
@@ -56,7 +76,8 @@ try {
         try { $rng.GetBytes($bytes) } finally { $rng.Dispose() }
         Set-TestValue 'JALEES_CHECKPOINT_HMAC_KEY' ([BitConverter]::ToString($bytes).Replace('-', '').ToLowerInvariant())
         [Array]::Clear($bytes, 0, $bytes.Length)
-        $caFile = Read-Host 'Supabase database CA certificate file path (empty to use system trust)'
+        $caFile = $CaPath
+        if (-not $caFile) { $caFile = Read-Host 'Supabase database CA certificate file path (empty to use system trust)' }
         if ($caFile) { Set-TestValue 'JALEES_CHECKPOINT_CA_PEM' (Get-Content -LiteralPath $caFile -Raw) }
         else { [Environment]::SetEnvironmentVariable('JALEES_CHECKPOINT_CA_PEM', $null, 'Process') }
         & node (Join-Path $PSScriptRoot 'verify-checkpoint-live.mjs')
@@ -72,5 +93,7 @@ finally {
     }
     $key = $null
     $password = $null
+    $dbPassword = $null
+    $dbUrl = $null
     $previous.Clear()
 }
