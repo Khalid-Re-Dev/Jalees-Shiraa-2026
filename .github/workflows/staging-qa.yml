@@ -1,0 +1,31 @@
+name: Protected Staging QA
+on:
+  push:
+    branches: [feat/stg-01-protected-staging]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  staging:
+    if: github.ref == 'refs/heads/feat/stg-01-protected-staging'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      NEXT_PUBLIC_JALEES_STAGING_ORIGIN: https://jalees-ci-staging.onrender.com
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+      - uses: pnpm/action-setup@v4
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm knowledge:audit
+      - run: node scripts/evaluate-guided.mjs
+      - run: pnpm build
+      - name: Install isolated browser test tool
+        run: |
+          npm install --prefix "$RUNNER_TEMP/jalees-browser" --no-save --no-package-lock playwright@1.56.1
+          node "$RUNNER_TEMP/jalees-browser/node_modules/playwright/cli.js" install chromium
+      - name: Actual export and protected browser journeys
+        run: JALEES_BROWSER_MODULE="$RUNNER_TEMP/jalees-browser/node_modules/playwright/index.mjs" node scripts/verify-staging.mjs
+      - run: git diff --check

@@ -133,3 +133,8 @@ The [checkpoint](INTEGRATION-CHECKPOINT.md) verifies the four phase boundaries a
 STG-01A CI 47542055261 verify job completed successfully. Added dedicated staging runtime, scoped guided state and browser transport behind exact configured origin, plus synthetic injection tests. No deployment. STG-01B regression, export audit and browser acceptance pending; see STG-01-PROTECTED-STAGING.md.
 
 STG-01B candidate commit fad432c8e42c296f9423a6508f30bf0b0c133aa0: CI run 47542867463 completed successfully, logs verified 87 tests passed, zero failed/skipped/cancelled; typecheck, lint, evaluation, both benchmarks and static build passed. Follow-up review: exempt authorized logout from API quotas, reauthorize completed turns before delivery, disclose staging load failures in Majlis, add regression coverage. Follow-up CI and real browser/export acceptance remain pending; no deployment.
+
+
+## STG-01 — pre-deployment verification
+
+CI 47543058116 passed with 88/88 tests. Operator approved Render Free only and no incremental cost. Added branch-scoped Staging QA workflow and actual export/browser verification script; temporary pinned browser tool installed outside application dependencies. Browser/CI results pending. No Render changes until preflight passes and workspace billing safeguards are confirmed.
