@@ -66,5 +66,26 @@ reset role;
 set local role anon;
 insert into checks values(19,'anonymous role cannot call session check',not has_function_privilege(current_user,'public.jalees_auth_session_active()','EXECUTE'));
 reset role;
+-- A new Auth session can restore the same account's saved checkpoint.
+insert into auth.sessions(id,user_id,not_after) values
+('00000000-0000-4000-8000-000000000073','00000000-0000-4000-8000-000000000061',now()+interval '1 hour');
+set local role authenticated;
+set local request.jwt.claims='{"sub":"00000000-0000-4000-8000-000000000061","session_id":"00000000-0000-4000-8000-000000000073","role":"authenticated","is_anonymous":false}';
+insert into checks select 20,'new login restores same owner checkpoint',public.jalees_auth_session_active() and count(*)=1 and bool_and(stage='rapport' and revision=0) from public.jalees_sessions;
+reset role;
+update public.jalees_sessions set created_at=now()-interval '2 days',expires_at=now()-interval '1 day' where id=(select id from fixture_checkpoints where label='A');
+set local role authenticated;
+insert into checks select 21,'expired learning checkpoint hidden after reauthentication',count(*)=0 from public.jalees_sessions;
+reset role;
+set local role service_role;
+do $$begin
+  perform jalees_private.reset_checkpoint('00000000-0000-4000-8000-000000000061','00000000-0000-4000-8000-000000000073',now()+interval '1 hour',id,epoch,revision) from public.jalees_sessions where id=(select id from fixture_checkpoints where label='A');
+  insert into checks values(22,'expired checkpoint cannot be reset',false);
+exception when serialization_failure then insert into checks values(22,'expired checkpoint cannot be reset',true);end$$;
+reset role;
+set local role authenticated;
+set local request.jwt.claims='{"sub":"00000000-0000-4000-8000-000000000062","session_id":"00000000-0000-4000-8000-000000000072","role":"authenticated","is_anonymous":false}';
+insert into checks select 23,'other account unaffected by reset and expiry',count(*)=1 and bool_and(kind='general' and revision=0) from public.jalees_sessions;
+reset role;
 select count(*) as tests,count(*) filter(where passed) as passed,jsonb_agg(jsonb_build_object('n',n,'test',test,'passed',passed) order by n) as results from checks;
 rollback;
