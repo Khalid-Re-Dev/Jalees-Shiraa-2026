@@ -55,7 +55,8 @@ export async function localAssistantApp(options:Options){
        (req.method==='POST' && req.headers.origin!==localOrigin)) throw new Failure(403)
   }
   app.setErrorHandler((error,_req,reply)=>{
-    const code=error instanceof Failure?error.status:error.statusCode && error.statusCode>=400 && error.statusCode<500?error.statusCode:503
+    const status=error && typeof error==='object' && 'statusCode' in error && typeof error.statusCode==='number' ? error.statusCode : 503
+    const code=error instanceof Failure?error.status:status>=400 && status<500?status:503
     reply.code(code).send({kind:code===502?'invalid_generation':code===429?'quota_exhausted':code===408?'timeout':'rejected'})
   })
   app.get<{Params:{grant:string}}>('/__jalees/enter/:grant',async(req,reply)=>{

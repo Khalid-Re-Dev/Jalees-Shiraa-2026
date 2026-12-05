@@ -86,3 +86,5 @@ AI-03C initial CI on 0d7eddf failed typecheck due to structural narrowing of Syn
 ## UX-03 — local assistant transport
 
 User reported 57/57 tests and 7/7 validated live synthetic domains on e415d50. Added a separate loopback-only local host with restricted synthetic prompt allowlist, per-launch browser access, shared ARVP pipeline and UI transport. Static preview remains offline, no public credentials or deployment. Fresh CI and actual local browser/live checks pending.
+
+UX-03 initial CI failed strict TypeScript on the unknown error type in the local gateway. Added explicit statusCode narrowing without exposing raw errors; new CI and browser verification required.
