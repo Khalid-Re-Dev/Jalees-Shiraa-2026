@@ -163,8 +163,8 @@ export function createPipeline({ index, provider, policy, metrics = () => {}, ti
           if (error instanceof InvalidDraft || error instanceof SyntaxError || (error instanceof Failure && error.status === 422)) {
             m.outcome = 'invalid_generation'
             m.validationReason = error instanceof InvalidDraft ? error.reason :
-              error instanceof SyntaxError ? 'invalid_json' :
-              error instanceof Failure && error.diagnostic === 'invalid_generation' ? 'upstream_invalid_generation' : 'output_bounds'
+              error instanceof Failure ? (error.diagnostic === 'invalid_generation' ? 'upstream_invalid_generation' : 'output_bounds') :
+              'invalid_json'
             throw new Failure(502)
           }
           m.outcome = error instanceof Failure && error.diagnostic ? error.diagnostic : 'provider_failure'
