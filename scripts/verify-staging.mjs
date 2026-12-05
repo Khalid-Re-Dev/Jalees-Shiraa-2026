@@ -206,10 +206,31 @@ try{
   assert.notEqual((await api(a,'/__jalees/status')).body.epoch,(await api(b,'/__jalees/status')).body.epoch)
   await ask(a);assert.equal((await api(b,'/__jalees/status')).body.revision,0)
   await theme(a);await theme(b)
-  await a.getByRole('button',{name:'محادثة جديدة'}).click()
+  pass('browser login, first assistant question, isolation and theme persistence')
+  const beforeReset=(await api(a,'/__jalees/status')).body
+  assert.equal(beforeReset.revision,1)
+  const [resetResponse]=await Promise.all([
+    a.waitForResponse(r=>r.url()===origin+'/__jalees/reset' && r.request().method()==='POST'),
+    a.getByRole('button',{name:'محادثة جديدة'}).click()
+  ])
+  assert.equal(resetResponse.status(),200,'Assistant reset response')
+  const resetState=await resetResponse.json()
+  assert.equal(resetState.revision,0)
+  assert.notEqual(resetState.epoch,beforeReset.epoch)
+  await a.getByRole('heading',{name:'أهلًا بك في جليس'}).waitFor()
+  // The reset clears the draft asynchronously; wait for a fresh, enabled composer.
+  await a.locator('button:not([disabled])').filter({hasText:'محادثة جديدة'}).waitFor()
   await a.getByLabel('سؤالك الأدبي').fill('ما جذر كلمة مكتوب؟')
-  await a.getByLabel('سؤالك الأدبي').press('Enter')
+  const [answerResponse]=await Promise.all([
+    a.waitForResponse(r=>r.url()===origin+'/__jalees/message' && r.request().method()==='POST'),
+    a.getByRole('button',{name:'إرسال',exact:false}).click()
+  ])
+  assert.equal(answerResponse.status(),200,'Assistant message after reset')
+  const answer=await answerResponse.json()
+  assert.equal(answer.kind,'explanation')
+  assert.equal(answer.revision,1)
   await a.getByText('الشاهد التجريبي',{exact:true}).waitFor()
+  pass('browser reset rotates epoch and accepts a fresh question')
   for(const page of [a,b]){
     await page.getByRole('link',{name:'اختر جليسك'}).click()
     await page.waitForURL(origin+'/majlis/')
