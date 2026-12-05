@@ -12,6 +12,7 @@ interface Options {
 }
 import { customStages, guidedDemo } from '../../src/lib/jalees/education.ts'
 import { cost, digest } from './retrieval.ts'
+import { internalPolicy } from './policy.ts'
 
 export type Diagnostic = 'authentication_failure' | 'model_unavailable' | 'provider_rate_limit' |
   'invalid_provider_request' | 'timeout' | 'network_failure' | 'invalid_generation' | 'provider_failure' | 'cancelled'
@@ -78,6 +79,7 @@ export function createPipeline({ index, provider, policy, metrics = () => {}, ti
       }
     }
     async function call(system: string, data: unknown): Promise<unknown> {
+      if (state.scope && m.calls >= internalPolicy.limits.maxCalls) throw new Failure(502)
       const messages = [{ role:'system', content:system }, { role:'user', content:JSON.stringify(data) }]
       const units = cost(JSON.stringify(messages)) + 64
       const tokens = messages.reduce((sum,msg) => sum + countTokens(msg.content),64)

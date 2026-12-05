@@ -68,3 +68,7 @@ PASS locally: typecheck, lint, 39 tests, loopback smoke with mock transport, bot
 ## UX-02 assistant preview
 
 Added isolated /assistant route, synthetic local transport, reducer tests, responsive layout and event-driven mascot integration. No live credentials, storage, public API, policy activation, landing changes or deployment. See UX-02-ASSISTANT.md for review gates. CI and browser verification are separate from implementation.
+
+## AI-03A — Internal policy runtime
+
+Introduced a bounded versioned policy subset for internal synthetic generation, selected per mode and mentor. Retained current scopes, existing output checks and two-call budget. Added offline regression tests and draft compiler gate. Full policy draft and real knowledge remain unapproved. CI and fresh live verification pending; see AI-03-RUNTIME-POLICY.md.
