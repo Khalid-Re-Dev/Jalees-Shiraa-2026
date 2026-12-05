@@ -34,5 +34,8 @@ async function main(){
     if(outcomes.some(r=>r.status==='rejected'))throw Error('Remote logout unconfirmed')
   }
   console.log('LIVE_AUTH_LOGOUT_REQUESTS_PASS')
+  for(const grant of grants)
+    await assert.rejects(provider.verify(grant.token),error=>error instanceof IdentityFailure&&error.status===403)
+  console.log('LIVE_AUTH_REVOKED_SESSION_DENIAL_PASS')
 }
 try{await main()}catch{console.error('LIVE_AUTH_SMOKE_FAILED: review configuration, account state and Auth logs privately');process.exitCode=1}
