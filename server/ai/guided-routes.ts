@@ -8,7 +8,7 @@ type GuidedState={session?:ReturnType<typeof guidedSession>;parentEpoch:string;g
 export function makeGuidedState(epoch:string):GuidedState {
   return {parentEpoch:epoch,generation:randomUUID()}
 }
-type GuidedScope={owner:string;epoch:string;guided:GuidedState;signal?:AbortSignal}
+type GuidedScope={owner:string;epoch:string;guided:GuidedState;signal?:AbortSignal;verifyDelivery?:()=>Promise<void>}
 
 /** Preserve the original single-operator local adapter. */
 export function registerGuidedMajlis(app:FastifyInstance,authorize:(req:FastifyRequest)=>void,owner:string,epoch:()=>string){
@@ -37,7 +37,7 @@ export function registerScopedGuidedMajlis(app:FastifyInstance,resolveScope:(req
   })
   app.post<{Body:Input & {epoch:string}}>(prefix+'/turn',{schema:body({epoch:token,session:token,revision,id:token,
     action:{enum:['ready','respond','hint']},text:{type:'string',maxLength:1000},evidence:{type:'string',maxLength:500}})},async(req,reply)=>{
-    const {guided,owner,signal}=check(req,req.body.epoch)
+    const {guided,owner,signal,verifyDelivery}=check(req,req.body.epoch)
     const session=guided.session
     if(!session)throw new Failure(409)
     const controller=new AbortController()
@@ -45,6 +45,7 @@ export function registerScopedGuidedMajlis(app:FastifyInstance,resolveScope:(req
     reply.raw.once('close',cancel)
     try{
       const result=await session.turn(owner,req.body,signal?AbortSignal.any([signal,controller.signal]):controller.signal)
+      if(verifyDelivery)await verifyDelivery()
       if(signal){
         const current=resolveScope(req)
         if(current.owner!==owner || current.guided!==guided || current.signal?.aborted)throw new Failure(403)
