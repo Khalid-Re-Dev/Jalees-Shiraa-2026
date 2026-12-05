@@ -29,3 +29,35 @@ jobs:
       - name: Actual export and protected browser journeys
         run: JALEES_BROWSER_MODULE="$RUNNER_TEMP/jalees-browser/node_modules/playwright/index.mjs" node scripts/verify-staging.mjs
       - run: git diff --check
+  account-browser:
+    if: github.ref == 'refs/heads/feat/ai-06-identity-persistence'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      NEXT_PUBLIC_JALEES_STAGING_ORIGIN: https://jalees-ci-staging.onrender.com
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: local-ci-fixture-only
+        ports:
+          - 127.0.0.1:5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+      - uses: pnpm/action-setup@v4
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - name: Install isolated browser test tool
+        run: |
+          npm install --prefix "$RUNNER_TEMP/jalees-browser" --no-save --no-package-lock playwright@1.56.1
+          node "$RUNNER_TEMP/jalees-browser/node_modules/playwright/cli.js" install chromium
+      - name: Account browser and PostgreSQL integration
+        run: JALEES_BROWSER_MODULE="$RUNNER_TEMP/jalees-browser/node_modules/playwright/index.mjs" node scripts/verify-account-browser.mjs
