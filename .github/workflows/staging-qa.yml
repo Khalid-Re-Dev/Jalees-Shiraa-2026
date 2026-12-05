@@ -1,13 +1,13 @@
 name: Protected Staging QA
 on:
   push:
-    branches: [feat/stg-01-protected-staging]
+    branches: [feat/stg-01-protected-staging, feat/ai-06-identity-persistence]
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   staging:
-    if: github.ref == 'refs/heads/feat/stg-01-protected-staging'
+    if: github.ref == 'refs/heads/feat/stg-01-protected-staging' || github.ref == 'refs/heads/feat/ai-06-identity-persistence'
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     env:
