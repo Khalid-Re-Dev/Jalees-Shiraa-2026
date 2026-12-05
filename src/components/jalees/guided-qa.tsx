@@ -9,7 +9,7 @@ import { Mascot } from './mascot'
 import type { guidedSession, Action } from '../../../server/ai/guided-majlis'
 
 type View=ReturnType<ReturnType<typeof guidedSession>['snapshot']>
-type Status={epoch:string;current:View|null;objectives:Record<string,string>}
+type Status={epoch:string;current:View|null;objectives:Record<string,string>;openUncertain?:boolean}
 const labels={rapport:'التعارف',prior:'المعرفة السابقة',observation:'الملاحظة',analysis:'التحليل',scaffold:'المساندة',inference:'الاستنتاج',feedback:'المراجعة',reflection:'التأمل'}
 async function request<T>(path:string,body?:object,signal?:AbortSignal):Promise<T>{
   if(location.origin!==localOrigin && !isStagingOrigin(location.origin))throw Error('QA transport disabled')
@@ -54,7 +54,9 @@ export function GuidedQa({mentor,onMode}:{mentor?:string;onMode:(mode:'public'|'
       }
       else setStatus({...status,current:await request<View>(path,body,c.signal)})
       setRetry(null);setText('');setQuote('')
-    }catch{setError('تعذّر تأكيد الطلب. أعد المحاولة أو حدّث حالة المجلس.')}
+    }catch{setError(path==='/start'?'تعذّر تأكيد إنشاء المجلس. حدّث الحالة قبل البدء مجددًا.':'تعذّر تأكيد الطلب. أعد المحاولة أو حدّث حالة المجلس.')
+      if(path==='/start'&&!c.signal.aborted){try{const fresh=await request<Status>('',undefined,c.signal);if(!c.signal.aborted)setStatus(fresh)}catch{/* user can reload */}}
+    }
     finally{setBusy(false);controller.current=null}
   }
   function turn(action:Action){
@@ -67,12 +69,13 @@ export function GuidedQa({mentor,onMode}:{mentor?:string;onMode:(mode:'public'|'
   return <section aria-label="مجلس تدريبي اصطناعي" className="mx-auto my-8 max-w-5xl leading-8">
     <p className={styles.notice}>{staging?'محاكاة تعليمية محمية عبر الإنترنت':'محاكاة تعليمية محلية'} للبالغين · النصوص والتمارين اصطناعية. استخدم أمثلة تدريبية فقط.</p>
     {staging && <form action="/__jalees/logout" method="post"><button className="secondary-button" type="submit">إنهاء الاختبار وتسجيل الخروج</button></form>}
+    {status.openUncertain && <div role="alert" className={styles.notice}>تعذّر تأكيد إنشاء سجل المجلس. لن نكرر الإنشاء تلقائيًا. راجع التقدم المحفوظ في المساعد وابدأ محادثة جديدة.<Link href="/assistant/" className="secondary-button">العودة إلى المساعد</Link></div>}
     {!current?<div className={styles.sidebar}>
       <h2 className="text-xl font-semibold">{name?'إعداد مجلس '+name:'اختر جليسك لبدء التمرين'}</h2>
       {mentor && <><p className="my-3">{status.objectives[mentor]}</p>
         <label>مستوى التمرين<select className={field} value={level} onChange={e=>setLevel(e.target.value==='advanced'?'advanced':'foundation')}>
           <option value="foundation">تأسيسي · اقتراح قراءة</option><option value="advanced">متقدم · تعليل قراءة بديلة</option></select></label>
-        <button className="primary-button mt-4" disabled={busy} onClick={()=>run('/start',{epoch:status.epoch,mentor,level})}>ابدأ التمرين المحدد</button></>}
+        <button className="primary-button mt-4" disabled={busy||status.openUncertain} onClick={()=>run('/start',{epoch:status.epoch,mentor,level})}>ابدأ التمرين المحدد</button></>}
     </div>:<>
       <div className={styles.intro}><div><h1>مجلس {name}</h1><p>{current.objective}</p></div>
         <Link href={staging?"/assistant/":"/assistant/?local=1"} className="secondary-button">العودة إلى المساعد</Link></div>

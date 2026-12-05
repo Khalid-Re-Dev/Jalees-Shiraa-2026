@@ -14,7 +14,7 @@ import { makeGuidedState, registerScopedGuidedMajlis } from './guided-routes.ts'
 import { readStagingConfig } from './staging-config.ts'
 import { createIdentityProvider, readIdentityConfig, IdentityFailure } from './identity.ts'
 import type { IdentityGrant, IdentityProvider } from './identity.ts'
-import { durableTurn } from './checkpoint-repository.ts'
+import { durableTurn, guardedOpen } from './checkpoint-repository.ts'
 import { connectCheckpointRepository, readCheckpointConfig } from './checkpoint-postgres.ts'
 import type { Checkpoint, CheckpointRepository, CheckpointRef } from './checkpoint-repository.ts'
 
@@ -34,7 +34,7 @@ const body=(properties:Record<string,unknown>)=>({body:{type:'object',additional
 const makeState=(owner:string)=>session(owner,'pilot',0,{mode:'general',domain:'literature',mentor:''})
 type Rate={until:number;count:number}
 type Access={owner:string;epoch:string;expires:number;state:ReturnType<typeof makeState>;
-  guided:ReturnType<typeof makeGuidedState>;abort:AbortController;rate:Rate;identity?:IdentityGrant;checkpoint?:Checkpoint;busy?:boolean}
+  guided:ReturnType<typeof makeGuidedState>;abort:AbortController;rate:Rate;identity?:IdentityGrant;checkpoint?:Checkpoint;busy?:boolean;openUncertain?:boolean}
 type Options={config:ReturnType<typeof readStagingConfig>;root:string;index:ReturnType<typeof loadIndex>;clock?:()=>number;identityProvider?:IdentityProvider;checkpointRepository?:CheckpointRepository}
 type Message={epoch:string;id:string;revision:number;text:string}
 
@@ -94,7 +94,7 @@ export async function stagingApp({config,root:directory,index,clock=Date.now,ide
   }
   const handle=createPipeline({index,provider:mockProvider,policy:({principal})=>({allow:[...access.values()].some(a=>a.owner===principal && a.expires>clock())}),
     inputBudget:16384,inputTokens:4096,outputBudget:512,outputBytes:4096,countTokens:text=>Buffer.byteLength(text,'utf8')})
-  const snapshot=(value:Access)=>({epoch:value.epoch,revision:value.state.revision,mode:'staging-mock' as const,...(checkpointRepository?{progressAvailable:true as const}:{})})
+  const snapshot=(value:Access)=>({epoch:value.epoch,revision:value.state.revision,mode:'staging-mock' as const,...(checkpointRepository?{progressAvailable:true as const}:{}) ,...(value.openUncertain?{openUncertain:true as const}:{})})
   app.addHook('onClose',async()=>{for(const key of access.keys())revoke(key)})
   app.addContentTypeParser('application/x-www-form-urlencoded',{parseAs:'string'},(_req,value,done)=>done(null,value))
   app.setErrorHandler((error,_req,reply)=>{
@@ -175,7 +175,7 @@ export async function stagingApp({config,root:directory,index,clock=Date.now,ide
   app.post<{Body:{epoch:string}}>('/__jalees/reset',{schema:body({epoch:epochSchema})},async req=>{
     const value=authorize(req)
     if(req.body.epoch!==value.epoch || value.busy || value.state.busy || value.guided.busy || value.guided.session?.isBusy())throw new Failure(409)
-    value.epoch=nonce();value.state=makeState(value.owner);value.guided=makeGuidedState(value.epoch);value.checkpoint=undefined
+    value.epoch=nonce();value.state=makeState(value.owner);value.guided=makeGuidedState(value.epoch);value.checkpoint=undefined;value.openUncertain=false
     return snapshot(value)
   })
   app.post<{Body:Message}>('/__jalees/message',{schema:body({epoch:epochSchema,id:{type:'string',pattern:'^[a-zA-Z0-9_-]{1,80}$'},
@@ -197,7 +197,8 @@ export async function stagingApp({config,root:directory,index,clock=Date.now,ide
         try{
           if(!value.checkpoint){
             if(revision!==0 || value.state.revision!==0)throw new Failure(409)
-            value.checkpoint=await checkpointRepository.open(actor,{kind:'general'})
+            await verifyAccess(req,value);signal.throwIfAborted()
+            value.checkpoint=await guardedOpen(value,checkpointRepository,actor,{kind:'general'})
           }
           const next=structuredClone(value.state)
           result=await durableTurn({repository:checkpointRepository,actor,checkpoint:value.checkpoint,

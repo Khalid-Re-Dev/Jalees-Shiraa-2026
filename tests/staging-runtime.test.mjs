@@ -197,7 +197,7 @@ test('identity denial and outage fail closed; local logout survives remote failu
 test('persistent gateway saves only progress; retries, isolates, lists after relogin and deletes archived checkpoints',async t=>{
   const actorA='00000000-0000-4000-8000-000000000061',actorB='00000000-0000-4000-8000-000000000062'
   const tokens=new Map(),rows=new Map(),leases=new Map(),receipts=new Map(),commands=[]
-  let failCommit=false, loseCommitAck=false, pauseDelivery=false, deliveryReady=false
+  let failCommit=false, loseOpenAck=false, loseCommitAck=false, pauseDelivery=false, deliveryReady=false
   let markDelivery, releaseDelivery
   const deliveryReached=new Promise(resolve=>{markDelivery=resolve})
   const deliveryGate=new Promise(resolve=>{releaseDelivery=resolve})
@@ -226,7 +226,9 @@ test('persistent gateway saves only progress; retries, isolates, lists after rel
         mentor:c.mentor??null,exercise_version:c.exercise??null,level:c.level??null,
         stage:c.kind==='majlis'?'rapport':null,revision:0,attempts:0,hints_used:0,
         lifecycle:'active',expires_at:new Date(86400000).toISOString()}
-      rows.set(row.id,row);return answer(row)
+      rows.set(row.id,row)
+      if(loseOpenAck){loseOpenAck=false;throw Error('synthetic lost open acknowledgement')}
+      return answer(row)
     }
     if(c.op==='list')return answer([...rows.values()].filter(r=>r.owner_id===owner))
     if(c.op==='sweep')return answer({deleted:0})
@@ -320,4 +322,32 @@ test('persistent gateway saves only progress; retries, isolates, lists after rel
   assert.ok(!JSON.stringify(commands).includes(input.text))
   assert.ok(!JSON.stringify(commands).includes('synthetic-password'))
   assert.ok(!JSON.stringify(archive).includes('owner_id'))
+  // Unknown open acknowledgement: persist exactly one row, never retry creation
+  // in the same scope. An explicit reset detaches any record for archive cleanup.
+  const bStatus=(await get('/__jalees/status',b)).json()
+  const bInput={epoch:bStatus.epoch,id:'uncertain-general',revision:0,text:input.text}
+  const countOp=()=>commands.filter(c=>c.op==='open').length
+  let before=countOp()
+  loseOpenAck=true
+  assert.equal((await post('/__jalees/message',bInput,b)).statusCode,503)
+  assert.equal((await get('/__jalees/status',b)).json().openUncertain,true)
+  assert.equal((await post('/__jalees/message',bInput,b)).statusCode,409)
+  assert.equal(countOp(),before+1)
+  assert.equal((await get('/__jalees/progress',b)).json().checkpoints.length,1)
+  assert.equal((await post('/__jalees/reset',{epoch:bStatus.epoch},b)).statusCode,200)
+  assert.equal((await get('/__jalees/status',b)).json().openUncertain,undefined)
+  const bg=(await get('/__jalees/majlis',b)).json()
+  before=countOp();loseOpenAck=true
+  const startBody={epoch:bg.epoch,mentor:'al-jahiz'}
+  assert.equal((await post('/__jalees/majlis/start',startBody,b)).statusCode,503)
+  assert.equal((await get('/__jalees/majlis',b)).json().openUncertain,true)
+  assert.equal((await post('/__jalees/majlis/start',startBody,b)).statusCode,409)
+  assert.equal(countOp(),before+1)
+  const records=(await get('/__jalees/progress',b)).json().checkpoints
+  assert.equal(records.length,2)
+  const live=(await get('/__jalees/status',b)).json()
+  assert.equal((await post('/__jalees/reset',{epoch:live.epoch},b)).statusCode,200)
+  assert.equal((await get('/__jalees/majlis',b)).json().openUncertain,undefined)
+  for(const c of records)assert.equal((await post('/__jalees/progress/delete',{id:c.id,epoch:c.epoch,revision:c.revision},b)).statusCode,200)
+  assert.equal((await get('/__jalees/progress',b)).json().checkpoints.length,0)
 })

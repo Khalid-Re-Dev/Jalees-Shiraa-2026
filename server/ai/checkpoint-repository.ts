@@ -107,6 +107,24 @@ export function createCheckpointRepository(query:Query,fingerprintKey:Uint8Array
 }
 export type CheckpointRepository=ReturnType<typeof createCheckpointRepository>
 
+/** Opening is not transactionally idempotent. An unknown acknowledgement must
+ * never cause a second open for the same live scope. Explicit reset/relogin
+ * starts a new scope; any already-created record remains visible in the archive. */
+export async function guardedOpen(scope:{openUncertain?:boolean},repository:CheckpointRepository,actor:Identity,start:CheckpointStart){
+  if(scope.openUncertain)throw new Failure(409)
+  scope.openUncertain=true
+  try{
+    const checkpoint=await repository.open(actor,start)
+    scope.openUncertain=false
+    return checkpoint
+  }catch(error){
+    // Only a known rejection can be retried. A transport error or invalid
+    // response may hide a successful commit. Never infer success by listing.
+    if(error instanceof Failure&&[400,403,409,429].includes(error.status))scope.openUncertain=false
+    throw error
+  }
+}
+
 /** A commit receipt contains metadata, never the original answer. Replay only from a live engine
  * with the exact committed revision; after restart show saved progress, do not fabricate a transcript. */
 export async function durableTurn<T>(options:{

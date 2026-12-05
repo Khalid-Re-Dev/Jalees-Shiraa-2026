@@ -39,7 +39,7 @@ export function AssistantPreview() {
   const full = turns.length >= previewMaxTurns
   const needsReset = local && !!localSession && localSession.revision!==0
   const unresolved = local && (last?.status==='failed' || last?.status==='cancelled')
-  const blocked = local && (!localSession || localError || resetting || needsReset || unresolved)
+  const blocked = local && (!localSession || localError || resetting || needsReset || unresolved || localSession.openUncertain)
   const staging=localSession?.mode==='staging-mock'
   const dynamicMock=localSession?.mode==='dynamic-mock'||staging
   const restricted=local && !dynamicMock
@@ -108,6 +108,7 @@ export function AssistantPreview() {
       {local && localError && <p role="alert" className={styles.notice}>تعذّر الوصول إلى جلسة الاختبار. أعد تحميل الصفحة، وسجّل الدخول مجددًا إذا انتهت صلاحية جلسة الاختبار عبر الإنترنت.</p>}
       {staging && <form action="/__jalees/logout" method="post"><button className="secondary-button" type="submit">إنهاء الاختبار وتسجيل الخروج</button></form>}
       {staging && localSession?.progressAvailable && <ProgressArchive key={localSession.epoch}/>}
+      {localSession?.openUncertain && <p role="alert" className={styles.notice}>تعذّر تأكيد إنشاء سجل التقدم. لن نكرر الإنشاء تلقائيًا. راجع التقدم المحفوظ ثم ابدأ محادثة جديدة أو سجّل الدخول مجددًا.</p>}
       {needsReset && <p className={styles.notice}>توجد جلسة سابقة على الخادم. ابدأ محادثة جديدة قبل إرسال الأسئلة.</p>}
       <div className={styles.workspace}>
         <aside className={styles.sidebar} aria-label="خيارات المعاينة">
@@ -169,7 +170,7 @@ export function AssistantPreview() {
                     </>}
                     {(turn.status === 'failed' || turn.status === 'cancelled') && <>
                       <p>{turn.status === 'failed' ? 'تعذّر إكمال الطلب. يمكنك إعادة المحاولة.' : (local?'أوقفت انتظار الرد. يمكنك إعادة المحاولة أو بدء محادثة جديدة.':'أوقفت الطلب قبل اكتماله.')}</p>
-                      {turn.id === last?.id && <button type="button" className="secondary-button" disabled={local && (resetting || localError || !localSession || needsReset)} onClick={() => dispatch({ type: 'retry' })}>إعادة المحاولة</button>}
+                      {turn.id === last?.id && <button type="button" className="secondary-button" disabled={local && (resetting || localError || !localSession || needsReset || localSession.openUncertain)} onClick={() => dispatch({ type: 'retry' })}>إعادة المحاولة</button>}
                     </>}
                   </div>
                 </div>

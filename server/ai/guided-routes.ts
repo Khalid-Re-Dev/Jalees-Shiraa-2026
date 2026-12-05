@@ -3,11 +3,11 @@ import type { FastifyInstance, FastifyRequest } from 'fastify'
 import { guidedSession, exercises } from './guided-majlis.ts'
 import type { Mentor, Input } from './guided-majlis.ts'
 import { Failure } from './pipeline.ts'
-import { durableTurn } from './checkpoint-repository.ts'
+import { durableTurn, guardedOpen } from './checkpoint-repository.ts'
 import type { Checkpoint, CheckpointRepository } from './checkpoint-repository.ts'
 import type { Identity } from './identity.ts'
 
-type GuidedState={session?:ReturnType<typeof guidedSession>;parentEpoch:string;generation:string;checkpoint?:Checkpoint;busy?:boolean}
+type GuidedState={session?:ReturnType<typeof guidedSession>;parentEpoch:string;generation:string;checkpoint?:Checkpoint;busy?:boolean;openUncertain?:boolean}
 export function makeGuidedState(epoch:string):GuidedState {
   return {parentEpoch:epoch,generation:randomUUID()}
 }
@@ -27,23 +27,27 @@ export function registerScopedGuidedMajlis(app:FastifyInstance,resolveScope:(req
   function check(req:FastifyRequest,expected?:string){
     const scope=resolveScope(req)
     const state=scope.guided
-    if(state.parentEpoch!==scope.epoch){state.session=undefined;state.checkpoint=undefined;state.parentEpoch=scope.epoch;state.generation=randomUUID()}
+    if(state.parentEpoch!==scope.epoch){state.session=undefined;state.checkpoint=undefined;state.openUncertain=false;state.parentEpoch=scope.epoch;state.generation=randomUUID()}
     if(expected!==undefined && expected!==state.generation)throw new Failure(409)
     return scope
   }
-  app.get(prefix,async req=>{const {guided}=check(req);return {epoch:guided.generation,objectives:Object.fromEntries(Object.entries(exercises).map(([mentor,e])=>[mentor,e.objective])),current:guided.session?.snapshot()??null}})
+  app.get(prefix,async req=>{const {guided}=check(req);return {epoch:guided.generation,objectives:Object.fromEntries(Object.entries(exercises).map(([mentor,e])=>[mentor,e.objective])),current:guided.session?.snapshot()??null,...(guided.openUncertain?{openUncertain:true}:{})}})
   app.post<{Body:{epoch:string;mentor:Mentor;level?:'foundation'|'advanced'}}>(prefix+'/start',{schema:{body:{type:'object',additionalProperties:false,required:['epoch','mentor'],properties:{epoch:token,mentor:{enum:Object.keys(exercises)},level:{enum:['foundation','advanced']}}}}},async req=>{
     const {guided,owner,persistence,signal}=check(req,req.body.epoch)
-    if(guided.session || guided.busy)throw new Failure(409)
+    if(guided.session || guided.busy || guided.openUncertain)throw new Failure(409)
     const next=guidedSession(owner,req.body.mentor,req.body.level)
     if(persistence){
       guided.busy=true
       try{
         const level=req.body.level??'foundation'
-        const checkpoint=await persistence.repository.open(persistence.actor,{kind:'majlis',mentor:req.body.mentor,exercise:exercises[req.body.mentor].id+'-v1',level})
+        await persistence.verify();signal?.throwIfAborted()
+        const checkpoint=await guardedOpen(guided,persistence.repository,persistence.actor,{kind:'majlis',mentor:req.body.mentor,exercise:exercises[req.body.mentor].id+'-v1',level})
+        // A known successful open must not be repeated if delivery auth fails.
+        guided.openUncertain=true
         await persistence.verify();signal?.throwIfAborted()
         guided.checkpoint=checkpoint
         guided.session=next
+        guided.openUncertain=false
       }finally{guided.busy=false}
     }else guided.session=next
     return next.snapshot()
