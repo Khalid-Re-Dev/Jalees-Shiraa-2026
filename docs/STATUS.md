@@ -58,3 +58,9 @@ Added the isolated server module, offline index compiler, synthetic HTTP benchma
 The typed ARVP modules retain their original entry points. Two internal routes add grounded Arabic generation and application-owned guidance using the same retrieval, replay, cancellation, metrics and quotas. See AI-ARCHITECTURE.md, AI-POLICIES.md, AI-KNOWLEDGE.md and AI-EVALUATION.md. No public endpoint or approved curriculum was added.
 
 Local checks on Node 24.22.3 passed strict type checking, lint, 33 tests, both synthetic benchmarks, all 14 static build steps and Chrome desktop/mobile RTL navigation, theme and mentor-selection checks. The browser check used the actual loaded font family from the static export. Real-provider benchmarks, tokenizer usage calibration, educator review and rights-cleared knowledge remain open. Live access is disabled by default.
+
+## AI-02 · Account-supported Qwen adapter
+
+The internal Groq adapter selects qwen/qwen3.8-27b with JSON object output, hidden reasoning, reasoning effort none, temperature 0.2 by default and a 512-token ceiling. The mock remains the default. Live startup requires explicit adult synthetic-test access and synthetic-only indexed knowledge. The local smoke command uses an existing environment credential, fixed synthetic material and an ephemeral loopback server.
+
+PASS locally: typecheck, lint, 39 tests, loopback smoke with mock transport, both synthetic benchmarks, production build and static export checks. See AI-EVALUATION.md for measured latency, failures and the separate operator-reported direct request. NOT RUN: live application smoke, provider token calibration and educational quality review. Render and main are outside this release.

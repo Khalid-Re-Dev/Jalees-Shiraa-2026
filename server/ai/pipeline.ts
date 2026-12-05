@@ -13,9 +13,19 @@ interface Options {
 import { customStages, guidedDemo } from '../../src/lib/jalees/education.ts'
 import { cost, digest } from './retrieval.ts'
 
+export type Diagnostic = 'authentication_failure' | 'model_unavailable' | 'provider_rate_limit' |
+  'invalid_provider_request' | 'timeout' | 'network_failure' | 'invalid_generation' | 'provider_failure' | 'cancelled'
+type Usage = {prompt_tokens:number; completion_tokens:number}
 export class Failure extends Error {
   status: number
-  constructor(status: number) { super('Request rejected'); this.status = status }
+  diagnostic?: Diagnostic
+  usage?: Usage
+  constructor(status: number, diagnostic?: Diagnostic, usage?: Usage) {
+    super(diagnostic ?? 'Request rejected')
+    this.status = status
+    this.diagnostic = diagnostic
+    this.usage = usage
+  }
 }
 const fallback = 'لنعد إلى النص. ما العبارة التي تساعدك على توضيح قراءتك؟'
 const keys = (obj: unknown, list: string[]) => obj !== null && typeof obj === 'object' &&
@@ -45,8 +55,8 @@ export function createPipeline({ index, provider, policy, metrics = () => {}, ti
   return async function handle({ principal, state, request, signal = new AbortController().signal }: {principal:string; state:State; request:Turn; signal?:AbortSignal}) {
     const started = performance.now()
     const m = { validation:0, routing:0, retrieval:0, context:0, provider:0, output:0,
-      calls:0, inputUnits:0, outputUnits:0, billedInput:0, billedOutput:0, usageReports:0,
-      total:0, local:0, inputTokenEstimate:0, cacheHit:null as boolean|null, path:'rejected', outcome:'rejected' }
+      calls:0, completionsReturned:0, inputUnits:0, outputUnits:0, billedInput:0, billedOutput:0, usageReports:0,
+      total:0, local:0, inputTokenEstimate:0, outputTokenEstimate:0, generationTurns:0, failedGenerationTurns:0, cacheHit:null as boolean|null, path:'rejected', outcome:'rejected' }
     const timers = AbortSignal.any([signal, AbortSignal.timeout(timeout)])
     const timed = <T>(key: Timer, fn: () => T): T => {
       const t = performance.now()
@@ -58,22 +68,34 @@ export function createPipeline({ index, provider, policy, metrics = () => {}, ti
         return result
       } catch (error) { finish(); throw error }
     }
+    let committed = false
     let locked = false
-    async function call(system: string, data: unknown): Promise<unknown> {
-      const messages = [{ role:'system', content:system }, { role:'user', content:JSON.stringify(data) }]
-      const units = cost(JSON.stringify(messages)) + 64
-      const tokens = messages.reduce((sum,msg) => sum + countTokens(msg.content),64)
-      m.inputTokenEstimate += tokens
-      if (units > inputBudget || tokens > inputTokens) throw new Failure(413)
-      timers.throwIfAborted()
-      m.inputUnits += units
-      m.calls++
-      const { content, usage } = await timed('provider', () => deadline(provider(messages, outputBudget, timers), timers))
-      if (usage && Number.isSafeInteger(usage.prompt_tokens) && Number.isSafeInteger(usage.completion_tokens)) {
+    function recordUsage(usage?: Usage) {
+      if (usage && [usage.prompt_tokens,usage.completion_tokens].every(n => Number.isSafeInteger(n) && n >= 0)) {
         m.billedInput += usage.prompt_tokens
         m.billedOutput += usage.completion_tokens
         m.usageReports++
       }
+    }
+    async function call(system: string, data: unknown): Promise<unknown> {
+      const messages = [{ role:'system', content:system }, { role:'user', content:JSON.stringify(data) }]
+      const units = cost(JSON.stringify(messages)) + 64
+      const tokens = messages.reduce((sum,msg) => sum + countTokens(msg.content),64)
+      if (units > inputBudget || tokens > inputTokens) throw new Failure(413)
+      timers.throwIfAborted()
+      m.inputTokenEstimate += tokens
+      m.inputUnits += units
+      m.calls++
+      let result
+      try { result = await timed('provider', () => deadline(provider(messages, outputBudget, timers), timers)) }
+      catch (error) {
+        if (error instanceof Failure) recordUsage(error.usage)
+        throw error
+      }
+      m.completionsReturned++
+      const {content, usage} = result
+      recordUsage(usage)
+      if (typeof content === 'string') m.outputTokenEstimate += countTokens(content)
       if (typeof content !== 'string' || cost(content) > outputBytes) throw new Failure(422)
       m.outputUnits += cost(content)
       return timed('output', () => JSON.parse(content) as unknown)
@@ -135,7 +157,7 @@ export function createPipeline({ index, provider, policy, metrics = () => {}, ti
             m.outcome = 'invalid_generation'
             throw new Failure(502)
           }
-          m.outcome = 'provider_failure'
+          m.outcome = error instanceof Failure && error.diagnostic ? error.diagnostic : 'provider_failure'
           throw error instanceof Failure ? error : new Failure(503)
         }
       } else if (!fast && result?.chunks.length) {
@@ -180,8 +202,17 @@ export function createPipeline({ index, provider, policy, metrics = () => {}, ti
       if (state.recent.size > 16) state.recent.delete(state.recent.keys().next().value!)
       if (state.scope) m.outcome = body.kind ?? 'ok'
       else if (m.outcome !== 'fallback') m.outcome = 'ok'
+      committed = true
       return reply
+    } catch (error) {
+      if (timers.aborted) {
+        m.outcome = signal.aborted ? 'cancelled' : 'timeout'
+        throw new Failure(408,signal.aborted ? 'cancelled' : 'timeout')
+      }
+      throw error
     } finally {
+      m.generationTurns = Number(m.calls > 0)
+      m.failedGenerationTurns = Number(m.calls > 0 && (!committed || m.outcome === 'fallback'))
       if (locked) state.busy = false
       m.total = performance.now() - started
       m.local = m.total - m.provider

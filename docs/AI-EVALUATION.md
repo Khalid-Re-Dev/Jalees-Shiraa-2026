@@ -1,4 +1,25 @@
-# AI-01B · Evaluation and release criteria
+# AI-02 · Qwen provider qualification
+
+## Verification status
+
+| Check | Result | Scope |
+| --- | --- | --- |
+| Frozen offline installation, TypeScript, ESLint, unit/integration tests, production build | PASS | Windows, Node 24.22.3 and pnpm 10.34.9. All 33 baseline cases and six new Qwen cases passed. All 14 static generation steps completed. |
+| Smoke harness | PASS with a fetch double | A real loopback Fastify server received the synthetic request. The Groq transport was replaced. One case verified the returned source and exact quotation. Another rejected an invalid draft. |
+| Application-to-Groq smoke and educational review | NOT RUN | Requires a separate operator-run live probe and review of Arabic accuracy. See the PowerShell command in AI-ARCHITECTURE.md. |
+
+The operator independently reported a successful direct Qwen request with HTTP 200, finish reason stop, 30 prompt tokens and 123 completion tokens (153 total), 312 ms of provider processing and 48.5 ms of queue time. The Arabic response contained linguistic and scientific inaccuracies. This external observation used a different prompt. It establishes neither application latency nor the accuracy of the budget estimator or the educational output.
+
+## AI-02 synthetic benchmark
+
+Each route used 20 fresh processes and 100 warm requests. Times are p95 milliseconds. The provider-wait column measures an in-process mock. Each of the 240 turns used one completion and the failed-generation rate was 0/240. No provider reported billable usage. Warm retrieval cache hits were 100/100 for each route.
+
+| Transport | Cold HTTP | Warm HTTP | Cold mock wait | Warm mock wait |
+| --- | ---: | ---: | ---: | ---: |
+| legacy HTTP | 36.453 | 6.779 | 0.374 | 0.278 |
+| Fastify | 91.103 | 10.276 | 0.979 | 0.349 |
+
+## Historical AI-01B evaluation
 
 ## Internal foundation results
 

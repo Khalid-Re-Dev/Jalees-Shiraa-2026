@@ -1,7 +1,7 @@
 import type { Provider } from './dialogue.ts'
-import { chatProvider } from './http.ts'
+import { chatProvider, modelId } from './http.ts'
 
-export const modelId = 'llama-3.1-8b-instant'
+export { modelId }
 export const mockProvider: Provider = async messages => {
   const data = JSON.parse(messages[1].content)
   if (data.candidate) return {content: JSON.stringify({approved:true})}
@@ -19,8 +19,12 @@ export const mockProvider: Provider = async messages => {
 
 export function configuredProvider(env: NodeJS.ProcessEnv): Provider {
   if ((env.AI_PROVIDER ?? 'mock') === 'mock') return mockProvider
-  if (env.AI_PROVIDER !== 'groq' || env.AI_LIVE !== 'true' || env.CI || env.NODE_ENV === 'test' ||
+  if (env.AI_PROVIDER !== 'groq' || env.AI_LIVE !== 'true' || env.CI || env.NODE_ENV === 'test' || env.NODE_ENV === 'production' || env.AI_ADULT_SYNTHETIC_TEST !== 'true' ||
       env.AI_INTERNAL_TEST !== 'true' || env.GROQ_MODEL !== modelId || !env.GROQ_API_KEY)
     throw Error('Invalid or disabled live provider configuration')
-  return chatProvider({endpoint:'https://api.groq.com/openai/v1/chat/completions',model:modelId,apiKey:env.GROQ_API_KEY})
+  const rawTemperature = env.GROQ_TEMPERATURE ?? '0.2'
+  const temperature = Number(rawTemperature)
+  if (!/^\d+(?:\.\d+)?$/.test(rawTemperature) || !Number.isFinite(temperature) || temperature > 2)
+    throw Error('Invalid Groq temperature')
+  return chatProvider({temperature,endpoint:'https://api.groq.com/openai/v1/chat/completions',model:modelId,apiKey:env.GROQ_API_KEY})
 }

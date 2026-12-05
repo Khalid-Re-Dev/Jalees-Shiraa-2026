@@ -16,31 +16,59 @@ async function readLimited(stream: AsyncIterable<Uint8Array>, limit: number) {
   return Buffer.concat(parts).toString('utf8')
 }
 
-// Create once per service. Node fetch pools connections per origin.
-// Disable automatic application retries to bound cost after ambiguous delivery.
-export function chatProvider({ endpoint, model, apiKey }: {endpoint:string;model:string;apiKey:string}): Provider {
-  if (new URL(endpoint).protocol !== 'https:' || !model || !apiKey) throw Error('Invalid provider config')
-  return async (messages, maxTokens, signal) => {
-    const response = await fetch(endpoint, { method:'POST', redirect:'error', signal,
-      headers:{ authorization:'Bearer ' + apiKey, 'content-type':'application/json' },
-      body:JSON.stringify({ model, messages, max_completion_tokens:maxTokens, stream:false,
-        response_format:{ type:'json_object' } }) })
-    if (!response.ok) {
-      await response.body?.cancel()
-      throw new Failure(response.status === 429 ? 429 : 503)
-    }
-    if (!response.body) throw new Failure(503)
-    let parsed: unknown
+export const modelId = 'qwen/qwen3.8-27b'
+const groqEndpoint = 'https://api.groq.com/openai/v1/chat/completions'
+
+async function upstreamError(response: Response) {
+  // Only inspect a bounded machine code. Never retain error.message, headers or failed_generation.
+  let code: unknown
+  if (response.body && [400,403,422].includes(response.status)) {
     try {
-      parsed = JSON.parse(await readLimited(Readable.fromWeb(response.body as ReadableStream<Uint8Array>), 65536))
-    } catch { throw new Failure(422) }
-    const choice = object(parsed) && Array.isArray(parsed.choices) ? parsed.choices[0] : null
-    if (!object(parsed) || !object(choice) || choice.finish_reason !== 'stop' ||
-        !object(choice.message) || typeof choice.message.content !== 'string') throw new Failure(422)
-    const reported = parsed.usage
-    const usage = object(reported) && typeof reported.prompt_tokens === 'number' && typeof reported.completion_tokens === 'number'
-      ? {prompt_tokens:reported.prompt_tokens,completion_tokens:reported.completion_tokens} : undefined
-    return {content:choice.message.content,usage}
+      const body = JSON.parse(await readLimited(Readable.fromWeb(response.body as ReadableStream<Uint8Array>),8192))
+      code = body?.error?.code
+    } catch { /* use the status mapping if the code is unavailable */ }
+  } else { await response.body?.cancel() }
+  if (response.status === 404 || ['model_not_found','model_decommissioned','model_permission_blocked_project','model_permission_blocked_org'].some(known => code === known))
+    return new Failure(503,'model_unavailable')
+  if ([401,403].includes(response.status)) return new Failure(503,'authentication_failure')
+  if (response.status === 429) return new Failure(429,'provider_rate_limit')
+  if ([408,504].includes(response.status)) return new Failure(408,'timeout')
+  if (code === 'json_validate_failed') return new Failure(422,'invalid_generation')
+  if (response.status >= 400 && response.status < 500) return new Failure(503,'invalid_provider_request')
+  return new Failure(503,'provider_failure')
+}
+
+export function chatProvider({ endpoint, model, apiKey, temperature = 0.2 }: {
+  endpoint:string; model:string; apiKey:string; temperature?:number
+}): Provider {
+  if (endpoint !== groqEndpoint || model !== modelId || !apiKey?.trim() ||
+      !Number.isFinite(temperature) || temperature < 0 || temperature > 2) throw Error('Invalid provider config')
+  return async (messages, maxTokens, signal) => {
+    if (!Number.isSafeInteger(maxTokens) || maxTokens < 1 || maxTokens > 512) throw new Failure(503,'invalid_provider_request')
+    try {
+      signal.throwIfAborted()
+      const response = await fetch(endpoint, {method:'POST', redirect:'error', signal,
+        headers:{authorization:'Bearer ' + apiKey, 'content-type':'application/json'},
+        body:JSON.stringify({model,messages,max_completion_tokens:maxTokens,temperature,stream:false,
+          reasoning_effort:'none',reasoning_format:'hidden',response_format:{type:'json_object'}})})
+      if (!response.ok) throw await upstreamError(response)
+      if (!response.body) throw new Failure(422,'invalid_generation')
+      const raw = await readLimited(Readable.fromWeb(response.body as ReadableStream<Uint8Array>),65536)
+      const parsed: unknown = JSON.parse(raw)
+      const choice = object(parsed) && Array.isArray(parsed.choices) ? parsed.choices[0] : null
+      const reported = object(parsed) ? parsed.usage : undefined
+      const usage = object(reported) && typeof reported.prompt_tokens === 'number' && typeof reported.completion_tokens === 'number' &&
+        [reported.prompt_tokens,reported.completion_tokens].every(n => Number.isSafeInteger(n) && n >= 0)
+        ? {prompt_tokens:reported.prompt_tokens,completion_tokens:reported.completion_tokens} : undefined
+      if (!object(choice) || choice.finish_reason !== 'stop' || !object(choice.message) || typeof choice.message.content !== 'string')
+        throw new Failure(422,'invalid_generation',usage)
+      return {content:choice.message.content,usage}
+    } catch (error) {
+      if (signal.aborted) throw new Failure(408,signal.reason?.name === 'TimeoutError' ? 'timeout' : 'cancelled')
+      if (error instanceof SyntaxError || (error instanceof Failure && error.status === 413)) throw new Failure(422,'invalid_generation')
+      if (error instanceof Failure) throw error
+      throw new Failure(503,'network_failure')
+    }
   }
 }
 

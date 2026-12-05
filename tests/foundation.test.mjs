@@ -109,7 +109,7 @@ test('ownership applies before replay and token and byte limits are independent'
 })
 test('live selection fails closed in CI, tests, production entry point and unsupported configurations',()=>{
   assert.equal(configuredProvider({GROQ_API_KEY:'unused'}),mockProvider)
-  const env={AI_PROVIDER:'groq',GROQ_MODEL:modelId,GROQ_API_KEY:'unused',AI_INTERNAL_TEST:'true',AI_LIVE:'true'}
+  const env={AI_PROVIDER:'groq',AI_ADULT_SYNTHETIC_TEST:'true',GROQ_MODEL:modelId,GROQ_API_KEY:'unused',AI_INTERNAL_TEST:'true',AI_LIVE:'true'}
   for(const extra of [{CI:'true'},{AI_LIVE:'false'},{GROQ_MODEL:'unknown'},{NODE_ENV:'test'},{AI_INTERNAL_TEST:'false'}])
     assert.throws(()=>configuredProvider({...env,...extra}))
   assert.throws(()=>fromEnvironment({}))
@@ -118,7 +118,7 @@ test('live selection fails closed in CI, tests, production entry point and unsup
 
 
 test('Groq wire contract and upstream errors with a local fetch double',async t=>{
-  const env={AI_PROVIDER:'groq',GROQ_MODEL:modelId,GROQ_API_KEY:'fixture',AI_INTERNAL_TEST:'true',AI_LIVE:'true'}
+  const env={AI_PROVIDER:'groq',AI_ADULT_SYNTHETIC_TEST:'true',GROQ_MODEL:modelId,GROQ_API_KEY:'fixture',AI_INTERNAL_TEST:'true',AI_LIVE:'true'}
   const provider=configuredProvider(env)
   const messages=[{role:'user',content:'JSON'}]
   let status=200
@@ -128,7 +128,7 @@ test('Groq wire contract and upstream errors with a local fetch double',async t=
     assert.equal(url,'https://api.groq.com/openai/v1/chat/completions')
     assert.equal(init.signal,signal)
     const body=JSON.parse(init.body)
-    assert.deepEqual(body,{model:modelId,messages,max_completion_tokens:512,stream:false,response_format:{type:'json_object'}})
+    assert.deepEqual(body,{model:modelId,messages,max_completion_tokens:512,stream:false,temperature:0.2,reasoning_effort:'none',reasoning_format:'hidden',response_format:{type:'json_object'}})
     return Response.json({choices:[{finish_reason:finish,message:{content:'{}'}}],usage:{prompt_tokens:12,completion_tokens:2}},{status})
   })
   assert.deepEqual(await provider(messages,512,signal),{content:'{}',usage:{prompt_tokens:12,completion_tokens:2}})

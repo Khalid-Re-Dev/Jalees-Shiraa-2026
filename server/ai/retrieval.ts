@@ -67,7 +67,7 @@ export function loadIndex(path: string, capacity = 128) {
   const { chunks, lengths, postings, version } = expected
   const avg = lengths.reduce((a,b) => a+b, 0) / chunks.length || 1
   const cache = new Map<string, Evidence[]>()
-  return { version, search(query: string, lesson: string, stage: number, budget: number, scope?: Scope) {
+  return { version, syntheticOnly:chunks.length > 0 && chunks.every(chunk => chunk.metadata?.synthetic === true), search(query: string, lesson: string, stage: number, budget: number, scope?: Scope) {
     const tokens = [...new Set(terms(query))]
     const key = digest([version, tokens, lesson, stage, budget, scope])
     const cached = cache.get(key)

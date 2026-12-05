@@ -1,4 +1,4 @@
-# AI-01B · Internal literary dialogue service
+# AI-02 · Internal literary dialogue service
 
 The static export is independent of the Fastify process. The backend runs with Node 24.22.3 and strict TypeScript. The original .mjs entry points delegate to the typed compiler, BM25 index, pipeline and HTTP harness. The new routes use the same quota, session lock, cancellation, replay ledger, retrieval cache and metrics. The application owns the mode and educational state. See [policies](AI-POLICIES.md) and [knowledge intake](AI-KNOWLEDGE.md).
 
@@ -23,9 +23,29 @@ POST /internal/ai/general or /internal/ai/majlis with an Authorization bearer an
 
 The adapter boundary accepts messages, a completion-token ceiling and an abort signal. The Groq adapter pins HTTPS to api.groq.com, forbids redirects and retries, uses JSON object mode, rejects truncated completions, and bounds response transport at 65,536 bytes. Live mode requires all explicit gates in configuredProvider, an internal credential and the reviewed model ID. CI and test configurations reject live selection. Production startup is blocked.
 
-The selected model is `llama-3.1-8b-instant`. Groq documents 131,072 tokens of context and a maximum of 131,072 output tokens subject to shared context. The application requests at most 512 completion tokens with `max_completion_tokens`. It counts the system and user content with the Llama 3.1 BPE vocabulary plus a 64-token reserve for the two-message chat template. Input is capped at 4,096 estimated tokens. Byte ceilings apply separately to the HTTP body (16,384), serialized input including allowance (16,384), retrieved excerpts (1,400) and returned completion content (4,096). Returned usage is recorded separately from estimates. Local template estimates and mock timing require live calibration under separate authorization.
+The configured live model is `qwen/qwen3.8-27b`. The verified request uses hidden reasoning, reasoning effort `none`, JSON object output and a hard ceiling of 512 completion tokens. Temperature defaults to 0.2 and GROQ_TEMPERATURE accepts decimal values from 0 through 2. Groq lists this preview model with 131,072 context tokens and 16,384 maximum output tokens. Account availability may change. [Groq model card](https://console.groq.com/docs/model/qwen/qwen3.8-27b) · [Groq chat API](https://console.groq.com/docs/api-reference)
 
-[Groq model card](https://console.groq.com/docs/model/llama-3.1-8b-instant) · [Groq chat API](https://console.groq.com/docs/api-reference) · [Meta Llama 3.1 message framing](https://www.llama.com/docs/model-cards-and-prompt-formats/llama3_1/)
+The service has no Qwen tokenizer dependency. Its temporary estimator budgets one token per UTF-8 byte of each message's content plus 64 tokens per two-message call for framing. This deliberately overestimates typical Arabic and can reject longer prompts. It cannot reproduce Groq's template or billing. The input cap is 4,096 estimated tokens per call, including verification. Byte limits remain independent: HTTP body and serialized messages 16,384 bytes each, retrieved evidence 1,400 bytes, generated content 4,096 bytes, upstream response 65,536 bytes.
+
+For each turn the internal service emits allowlisted counters, outcome, estimated input and visible-output tokens, reported input/output totals, number of usage reports, completeness, provider wait and pipeline milliseconds. Missing usage is null when no reports were received. Partial totals include only reported calls. A truncated completion can still report token usage. Attempts count dispatched calls, including verification. Returned completions count successful provider envelopes before application validation. Failed-generation rate is failed turns with at least one dispatched call divided by all turns with a dispatched call since process start. Replays and pre-dispatch quota failures are excluded. Each HTTP response separately records status and elapsed server time. The smoke client measures through receipt of the response body.
+
+## Local adult smoke test
+
+Run from the repository root in a PowerShell session where the operator already configured GROQ_API_KEY. The child process inherits that key. The command sets the live gates only inside the child and creates an ephemeral loopback server, a random internal bearer and a temporary index from repository fixtures. It submits a fixed synthetic Arabic turn, checks the resulting explanation, revision, source and quotation, then closes the server. The report contains measurements and validation status. Exit code 0 requires a validated explanation. A failed probe can still consume provider quota.
+
+~~~powershell
+pnpm install --frozen-lockfile
+pwsh -NoProfile -Command {
+  $env:AI_PROVIDER = 'groq'
+  $env:AI_LIVE = 'true'
+  $env:AI_INTERNAL_TEST = 'true'
+  $env:AI_ADULT_SYNTHETIC_TEST = 'true'
+  $env:GROQ_MODEL = 'qwen/qwen3.8-27b'
+  $env:GROQ_TEMPERATURE = '0.2'
+  node scripts/smoke-qwen.mjs
+  exit $LASTEXITCODE
+}
+~~~
 
 ## Original ARVP interface and baseline behavior
 

@@ -56,7 +56,10 @@ if (process.argv[2] && process.argv[2] !== '--fastify') {
     function summary(latencies,events) {
       return { n:events.length, httpP95:p95(latencies),
         p95:Object.fromEntries(['validation','routing','retrieval','context','provider','output','total','local',
-          'calls','inputUnits','outputUnits'].map(k => [k,p95(events.map(m=>m[k]))])),
+          'calls','inputUnits','outputUnits','inputTokenEstimate','outputTokenEstimate'].map(k => [k,p95(events.map(m=>m[k]))])),
+        usageReports:events.reduce((sum,e)=>sum+e.usageReports,0),
+        failedGenerationRate:events.reduce((sum,e)=>sum+e.failedGenerationTurns,0) /
+          events.reduce((sum,e)=>sum+e.generationTurns,0),
         hitRate:events.filter(m=>m.cacheHit).length/events.length }
     }
     const results = { transport:fastify ? 'Fastify' : 'legacy HTTP',provider:'in-process mock', node:process.version, startupThroughFirstReplyP95:p95(startup),
