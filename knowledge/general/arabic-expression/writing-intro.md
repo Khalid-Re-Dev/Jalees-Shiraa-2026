@@ -1,5 +1,4 @@
 ---
-{"id":"writing-intro","sourceId":"jawahir-al-adab","locator":"pending exact passage","version":"1","domain":"arabic-expression","lesson":"general","stage":0,"modes":["general"],"mentors":[],"status":"draft"}
+{"id":"writing-intro","sourceId":"jawahir-al-adab","locator":"مادة مؤلفة لجليس؛ مرجع للمراجعة: الباب الأول في أصول الإنشاء","version":"2","domain":"arabic-expression","lesson":"general","stage":0,"modes":["general"],"mentors":[],"status":"draft"}
 ---
-موضوع مقترح للمراجعة: الوضوح وترابط التعبير.
-لم يُستخرج نص معتمد من المرجع بعد. هذه بطاقة عمل للمحرر، وليست مادة علمية صالحة للاسترجاع.
+تتحسن الصياغة حين يحدد الكاتب فكرته ويختار ألفاظًا مناسبة للمخاطب، ويتجنب غموض مرجع الضمير والتراكيب الملتبسة. مثال مؤلف: أرسلت سلمى إلى مريم كتابها. قد يلتبس صاحب الكتاب. يمكن إزالة اللبس بتحديد الاسم المقصود. الوضوح لا يعني إلغاء الأسلوب الأدبي، بل جعل المعنى المقصود قابلًا للفهم.

@@ -92,3 +92,7 @@ UX-03 initial CI failed strict TypeScript on the unknown error type in the local
 ## AI-04A — knowledge curation foundation
 
 Added candidate source registry (8), ten unapproved topic cards, review manifest, digest-bound offline curation validation and four regression tests. No actual approved corpus or live activation. Browser checklist completed by user on UX-03; new CI pending. See AI-04-KNOWLEDGE-CURATION.md.
+
+## AI-04B — authored pilot drafts
+
+Baseline 6e81767 CI passed; user reported 65/65 and successful knowledge audit. Replaced ten cards and added fourteen educational drafts (21 general and three mentor exercises), reference-review notes and 24 separate proposed evaluation rubrics. No approved content or live corpus activation; no runtime/UI changes. Fresh CI pending. See AI-04B-CONTENT-DRAFTS.md.

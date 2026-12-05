@@ -1,5 +1,4 @@
 ---
-{"id":"subject-intro","sourceId":"nahw-wadih","locator":"pending exact passage","version":"1","domain":"grammar","lesson":"general","stage":0,"modes":["general"],"mentors":[],"status":"draft"}
+{"id":"subject-intro","sourceId":"nahw-wadih","locator":"مادة مؤلفة لجليس؛ مرجع للمراجعة: باب الفاعل؛ تُراجع علامات الرفع في مواضعها","version":"2","domain":"grammar","lesson":"general","stage":0,"modes":["general"],"mentors":[],"status":"draft"}
 ---
-موضوع مقترح للمراجعة: الفاعل وعلامات رفعه.
-لم يُستخرج نص معتمد من المرجع بعد. هذه بطاقة عمل للمحرر، وليست مادة علمية صالحة للاسترجاع.
+الفاعل اسم مرفوع أو في محل رفع، أُسند إليه فعل مبني للمعلوم أو ما يعمل عمله. قد يدل على من فعل الفعل أو من اتصف به. مثال مؤلف: أشرقَ الصباحُ. الصباح فاعل مرفوع بالضمة. وقد تكون علامة الرفع الألف في المثنى، أو الواو في جمع المذكر السالم، بحسب نوع الاسم.

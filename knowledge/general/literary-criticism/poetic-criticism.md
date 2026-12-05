@@ -1,5 +1,4 @@
 ---
-{"id":"poetic-criticism","sourceId":"iyar-al-shir","locator":"pending exact passage","version":"1","domain":"literary-criticism","lesson":"general","stage":0,"modes":["general"],"mentors":[],"status":"draft"}
+{"id":"poetic-criticism","sourceId":"iyar-al-shir","locator":"مادة مؤلفة لجليس؛ مرجع للمراجعة: تفاضل الأشعار والألفاظ والمعاني؛ مواضع الفهرس","version":"2","domain":"literary-criticism","lesson":"general","stage":0,"modes":["general"],"mentors":[],"status":"draft"}
 ---
-موضوع مقترح للمراجعة: معايير تذوق الشعر.
-لم يُستخرج نص معتمد من المرجع بعد. هذه بطاقة عمل للمحرر، وليست مادة علمية صالحة للاسترجاع.
+تذوق الشعر لا يقتصر على الإعجاب أو تسمية الصورة؛ ينظر القارئ إلى ملاءمة الألفاظ للمعنى وترابط أجزاء النص وأثر الإيقاع حين يثبت. التقييم النقدي يحتاج إلى تعليل مدعوم من النص، ويمكن أن تختلف القراءات إذا اختلفت أدلتها. لا يحكم على قصيدة كاملة من بيت واحد معزول.

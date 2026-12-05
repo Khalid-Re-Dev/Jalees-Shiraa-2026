@@ -1,5 +1,4 @@
 ---
-{"id":"simile-intro","sourceId":"balagha-wadiha","locator":"pending exact passage","version":"1","domain":"rhetoric","lesson":"general","stage":0,"modes":["general"],"mentors":[],"status":"draft"}
+{"id":"simile-intro","sourceId":"balagha-wadiha","locator":"مادة مؤلفة لجليس؛ مرجع للمراجعة: التشبيه؛ الصفحة المعروضة 19","version":"2","domain":"rhetoric","lesson":"general","stage":0,"modes":["general"],"mentors":[],"status":"draft"}
 ---
-موضوع مقترح للمراجعة: التشبيه وأركانه.
-لم يُستخرج نص معتمد من المرجع بعد. هذه بطاقة عمل للمحرر، وليست مادة علمية صالحة للاسترجاع.
+التشبيه تصوير مشاركة شيئين في صفة أو أكثر. له طرفان هما المشبه والمشبه به، وله أداة ووجه شبه قد يذكران أو يحذفان. مثال مؤلف: صوتُ المطر كالموسيقى في الإيقاع. صوت المطر مشبه، والموسيقى مشبه به، والكاف أداة، والإيقاع وجه شبه. لا يلزم أن تكون الأداة ملفوظة في كل تشبيه.
