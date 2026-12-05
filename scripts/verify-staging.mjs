@@ -150,6 +150,7 @@ try{
     assert.equal(await page.locator('html').getAttribute('dir'),'rtl')
     assert.equal(await page.evaluate(()=>isSecureContext),true)
     assert.equal(await page.evaluate(()=>document.cookie.includes('jalees_staging')),false)
+    assert.equal(await page.getByRole('region',{name:'التقدم المحفوظ'}).count(),0)
   }
   async function api(page,path){
     return page.evaluate(async path=>{const r=await fetch(path,{cache:'no-store'});return {status:r.status,body:await r.json()}},path)
@@ -253,6 +254,7 @@ try{
   page.on('request',r=>{if(new URL(r.url()).pathname.startsWith('/__jalees'))qaRequests++})
   await page.goto(publicOrigin+'/assistant/?staging=1')
   await page.getByText(/معاينة محلية ببيانات اصطناعية وردود معدّة/).waitFor()
+  assert.equal(await page.getByRole('region',{name:'التقدم المحفوظ'}).count(),0)
   // The public preview intentionally answers only its two exact scripted prompts.
   // A dynamic QA prompt must remain unsupported at a non-staging origin.
   await page.getByLabel('سؤالك الأدبي').fill('ما معنى النهر في المشهد؟')

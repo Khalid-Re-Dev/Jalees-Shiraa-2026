@@ -221,7 +221,7 @@ async function run(){
     assert.deepEqual(await progress(b),[])
     const general=(await progress(a))[0]
     assert.equal(general.kind,'general');assert.equal(general.revision,1)
-    await archive(a).getByRole('button',{name:'تحديث التقدم'}).click()
+    await archive(a).getByRole('button',{name:'عرض التقدم',exact:true}).click()
     await archive(a).getByRole('heading',{name:'المساعد الأدبي',exact:true}).waitFor()
     assert.equal(await archive(a).getByRole('button',{name:'حذف التقدم',exact:true}).count(),0)
     const ref={id:general.id,epoch:general.epoch,revision:general.revision}

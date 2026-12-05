@@ -67,7 +67,7 @@ export function ProgressArchive(){
   }
   return <section aria-label="التقدم المحفوظ" className={styles.sidebar+' mb-5 grid gap-3'}>
     <h2 className="text-lg font-semibold">التقدم المحفوظ</h2>
-    <p className={styles.small}>يُحفظ تقدم الاختبار وعداداته فقط، وليس نص الحوار. تنتهي إتاحة السجل بعد 24 ساعة من إنشائه. الحذف الفعلي للسجلات المنتهية يتم عند طلب التنظيف، وليس تلقائيًا. بدء محادثة جديدة أو الخروج لا يحذف التقدم، ولا يمكن استئناف الحوار السابق من هذا السجل.</p>
+    <p className={styles.small}>يُحفظ تقدم الاختبار وعداداته فقط، وليس نص الحوار. تنتهي إتاحة السجل بعد 24 ساعة من إنشائه. الحذف الفعلي للسجلات المنتهية يتم عند طلب التنظيف، وليس تلقائيًا. بدء محادثة جديدة أو الخروج لا يحذف التقدم، ولا يمكن استئناف الحوار السابق من هذا السجل. حدّث العرض بعد أي مشاركة جديدة.</p>
     <div className="flex flex-wrap gap-2">
       <button type="button" className="secondary-button" disabled={busy} onClick={()=>void run('list')}>{archive?'تحديث التقدم':'عرض التقدم'}</button>
       <button type="button" className="secondary-button" disabled={busy} onClick={()=>void run('sweep')}>تنظيف السجلات المنتهية</button>
