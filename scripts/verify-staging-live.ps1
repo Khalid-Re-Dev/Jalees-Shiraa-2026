@@ -10,10 +10,16 @@ function Read-Private([string]$name,[string]$prompt) {
 }
 try {
     $null = Get-Command node -ErrorAction Stop
-    Read-Private 'JALEES_LIVE_ACCESS_CODE' 'New staging access code (64 hex characters)'
+    if ($env:NODE_TLS_REJECT_UNAUTHORIZED -eq '0') { throw 'TLS verification must be enabled' }
+    # Use the operating system trust store in addition to Node bundled roots.
+    # No disabling certificate validation; same exact HTTPS origin.
+    & node --use-system-ca (Join-Path $PSScriptRoot 'verify-staging-live.mjs')
+    if ($LASTEXITCODE -ne 0) { throw 'HTTPS preflight failed before asking for any credentials. Report fixed phase and code only.' }
+    Read-Private 'JALEES_LIVE_ACCESS_CODE' 'Render JALEES_STAGING_ACCESS_SECRET (64 lowercase hexadecimal characters; NOT PostgreSQL password)'
+    if ($env:JALEES_LIVE_ACCESS_CODE -cnotmatch '^[a-f0-9]{64}$') { throw 'ACCESS_CODE_FORMAT_INVALID: expected 64 lowercase hexadecimal characters. Copy the exact value privately from Render.' }
     Read-Private 'JALEES_LIVE_PASSWORD_A' 'Synthetic account A password'
     Read-Private 'JALEES_LIVE_PASSWORD_B' 'Synthetic account B password'
-    & node (Join-Path $PSScriptRoot 'verify-staging-live.mjs') --accounts
+    & node --use-system-ca (Join-Path $PSScriptRoot 'verify-staging-live.mjs') --accounts-only
     if ($LASTEXITCODE -ne 0) { throw 'Live staging acceptance incomplete. Report fixed phase and code only.' }
 }
 finally {

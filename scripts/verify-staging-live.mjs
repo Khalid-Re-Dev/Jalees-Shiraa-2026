@@ -27,6 +27,7 @@ function secureHeaders(r){
 async function anonymous(){
   phase='HEALTH'
   const h=await status('/healthz',200,{timeout:90000})
+  phase='HEALTH_BODY'
   check((await h.json()).ok===true)
   phase='ANONYMOUS_GATE'
   const page=await status('/assistant/',303,{accept:'text/html'})
@@ -78,8 +79,10 @@ async function accountSmoke(){
   const secret=process.env.JALEES_LIVE_ACCESS_CODE??'',pa=process.env.JALEES_LIVE_PASSWORD_A??'',pb=process.env.JALEES_LIVE_PASSWORD_B??''
   check(/^[a-f0-9]{64}$/.test(secret)&&pa.length>=8&&pa.length<=256&&pb.length>=8&&pb.length<=256)
   const ea='jalees-test-a@example.com',eb='jalees-test-b@example.com'
-  phase='LOGIN_AB'
-  let a=await login(ea,pa,secret),b=await login(eb,pb,secret)
+  phase='LOGIN_A'
+  let a=await login(ea,pa,secret)
+  phase='LOGIN_B'
+  let b=await login(eb,pb,secret)
   check(a!==b)
   // Do not alter existing records; test only from a clean archive.
   phase='EMPTY_START'
@@ -125,10 +128,15 @@ async function accountSmoke(){
   console.log('LIVE_ACCOUNT_DELETE_LOGOUT_PASS')
 }
 try{
-  await anonymous()
-  if(process.argv.includes('--accounts'))await accountSmoke()
+  if(process.argv.includes('--accounts-only'))await accountSmoke()
+  else{
+    await anonymous()
+    if(process.argv.includes('--accounts'))await accountSmoke()
+  }
 }catch(e){
-  const code=typeof e?.message==='string'&&/^HTTP_[1-5][0-9]{2}$/.test(e.message)?e.message:e?.name==='TimeoutError'?'TIMEOUT':'CHECK_OR_NETWORK_FAILURE'
+  const raw=e?.cause?.code??e?.code
+  const networkCodes=new Set(['ENOTFOUND','EAI_AGAIN','ECONNREFUSED','ECONNRESET','ETIMEDOUT','EHOSTUNREACH','ENETUNREACH','UND_ERR_CONNECT_TIMEOUT','UND_ERR_SOCKET','UND_ERR_HEADERS_TIMEOUT','CERT_HAS_EXPIRED','SELF_SIGNED_CERT_IN_CHAIN','DEPTH_ZERO_SELF_SIGNED_CERT','UNABLE_TO_VERIFY_LEAF_SIGNATURE','UNABLE_TO_GET_ISSUER_CERT_LOCALLY','ERR_TLS_CERT_ALTNAME_INVALID'])
+  const code=typeof e?.message==='string'&&/^HTTP_[1-5][0-9]{2}$/.test(e.message)?e.message:e?.name==='TimeoutError'?'TIMEOUT':networkCodes.has(raw)?raw:e?.message==='CHECK_FAILED'?'CHECK_FAILED':e?.name==='SyntaxError'?'INVALID_RESPONSE_JSON':e?.name==='TypeError'?'NETWORK_OR_TRANSPORT_FAILURE':'OTHER_FAILURE'
   console.error('LIVE_STAGING_QA_FAILED PHASE='+phase+' CODE='+code)
   process.exitCode=1
 }finally{
