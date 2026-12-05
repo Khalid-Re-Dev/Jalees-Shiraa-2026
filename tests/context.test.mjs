@@ -91,3 +91,21 @@ test('fixed live domain smoke traverses Fastify with a provider double and repor
   assert.ok(result.results.every(r=>r.completionsAttempted===1 && r.reportedInput===20 && r.reportedOutput===30))
   assert.doesNotMatch(JSON.stringify(result),/fixture-secret|النهر|Bearer/)
 })
+
+test('domain cues recognize derived forms and compositional phrases while preserving ambiguity and the host mentor boundary',()=>{
+  const cases=[
+    ['اذكر الحروف الأصلية لهذا اللفظ','morphology'],
+    ['ما نوع هذه الصورة البلاغية؟','rhetoric'],
+    ['حلل التقطيع العروضي','poetry'],
+    ['كيف أقارن القوافي؟','poetry'],
+    ['هل يؤثر تماسك النص في جماله؟','literary-criticism'],
+    ['كيف أختار أدوات الربط المناسبة؟','arabic-expression'],
+    ['كيف أحدد مرجع الضمير في هذه العبارة؟','arabic-expression'],
+    ['أعرب المبتدأ والخبر','grammar'],
+    ['ماذا توحي صورة الشجرة؟','literature'],
+  ]
+  for(const [q,domain] of cases)assert.equal(routeGeneral(q),domain,q)
+  assert.equal(routeGeneral('فاعل تشبيه'),null)
+  assert.equal(routeGeneral('وضح أكثر','grammar',true),'grammar')
+  assert.deepEqual(turnScope(majlis,'كيف أختار أدوات الربط المناسبة؟'),majlis)
+})

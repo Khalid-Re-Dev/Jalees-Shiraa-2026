@@ -11,3 +11,11 @@ Base 1d6fd03f2d92bd991377ff341b104df8a599c5b2. Run pnpm knowledge:evaluate. Uses
 - Do not bypass the fixed local synthetic allowlist or live provider safeguards. A passing audit does not authorize release.
 
 CI runs the offline baseline and keeps hard checks separate from exploratory quality metrics. After reading actual results, prioritize routing misses, oracle retrieval misses, false positive controls and trusted lesson selection; rerun exactly the same cases and test a fresh set before accepting improvements.
+
+## Measured baseline (2a7ebe2)
+
+CI run 47500613597 completed successfully, using the actual shared retrieval code and all 24 editorial drafts without creating a runtime index. Existing general scenarios: routing 14/21, top-1 10/21, expected entry returned 12/21; oracle top-1 15/21, expected entry returned 18/21. Additional paraphrases: routing 14/21, top-1 14/21, expected entry returned 14/21; oracle top-1 and expected entry returned 21/21. Combined general routing 28/42, top-1 24/42, inclusion 26/42; oracle top-1 36/42 and inclusion 39/42. Mentor generic openings retrieved 1/3, as expected for an incomplete application-context selection path. Controls 5/5, 15 isolation checks, no scope or budget violations, 110 mixed-cache search samples, p95 0.155 ms on that runner, 0 model calls. These are developmental labels, not independently validated relevance judgments.
+
+## Routing refinement
+
+Expand bounded Arabic cue families for morphology (root and pattern), rhetoric (derived adjectives), prosody (plural forms and scansion), criticism (coherence, aesthetic judgment), and expression (pronoun reference and connectors). No query-specific source IDs, score threshold lowering, new provider calls or content modifications. Preserve existing exact-token scoring, ties, general fallback and fixed Majlis scope. Do not infer grammatical roles from words lacking overlap with the source, or treat conventional figurative phrases as decisive by themselves. Rerun the fixed diagnostic and all previous tests; record actual before/after numbers. Since the baseline informed this change, both sets are now development sets; independent educator-labelled holdout remains mandatory. The remaining oracle misses and generic opening issues need separate improvements, not relaxed validation.

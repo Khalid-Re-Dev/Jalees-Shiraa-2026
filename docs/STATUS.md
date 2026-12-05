@@ -100,3 +100,5 @@ Baseline 6e81767 CI passed; user reported 65/65 and successful knowledge audit. 
 ## AI-04C — offline draft retrieval baseline
 
 AI-04B passed 66 tests and CI. Added shared retrieval math with a separate in-memory editorial search, 21 paraphrase challenges, five controls, 15 mentor isolation checks and an offline report. No approval flags, live host or corpus changed. New CI pending. Human review, attribution/rights and independent held-out evaluation remain open.
+
+Measured 2a7ebe2 CI baseline: 28/42 general routing, 24/42 top-1, 26/42 expected-entry inclusion; correct-domain oracle 36/42 top-1 and 39/42 inclusion. Five controls and 15 isolation checks passed, no scope/budget violations. Added lexical cue families and regression test; remeasure before acceptance.
