@@ -14,6 +14,8 @@ import { makeGuidedState, registerScopedGuidedMajlis } from './guided-routes.ts'
 import { readStagingConfig } from './staging-config.ts'
 import { createIdentityProvider, readIdentityConfig, IdentityFailure } from './identity.ts'
 import type { IdentityGrant, IdentityProvider } from './identity.ts'
+import { durableTurn } from './checkpoint-repository.ts'
+import type { Checkpoint, CheckpointRepository, CheckpointRef } from './checkpoint-repository.ts'
 
 const cookieName='__Host-jalees_staging'
 const ttl=7200000
@@ -31,8 +33,8 @@ const body=(properties:Record<string,unknown>)=>({body:{type:'object',additional
 const makeState=(owner:string)=>session(owner,'pilot',0,{mode:'general',domain:'literature',mentor:''})
 type Rate={until:number;count:number}
 type Access={owner:string;epoch:string;expires:number;state:ReturnType<typeof makeState>;
-  guided:ReturnType<typeof makeGuidedState>;abort:AbortController;rate:Rate;identity?:IdentityGrant}
-type Options={config:ReturnType<typeof readStagingConfig>;root:string;index:ReturnType<typeof loadIndex>;clock?:()=>number;identityProvider?:IdentityProvider}
+  guided:ReturnType<typeof makeGuidedState>;abort:AbortController;rate:Rate;identity?:IdentityGrant;checkpoint?:Checkpoint;busy?:boolean}
+type Options={config:ReturnType<typeof readStagingConfig>;root:string;index:ReturnType<typeof loadIndex>;clock?:()=>number;identityProvider?:IdentityProvider;checkpointRepository?:CheckpointRepository}
 type Message={epoch:string;id:string;revision:number;text:string}
 
 const accessPage=(active:boolean,identityMode:boolean)=>'<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>جليس — اختبار محمي</title><style>body{font-family:system-ui,sans-serif;background:#f8eee2;color:#06333d;max-width:32rem;margin:4rem auto;padding:1rem;line-height:1.7}input,button{font:inherit;margin:.5rem 0}input[type=password]{width:100%;box-sizing:border-box;padding:.5rem}button{padding:.5rem 1rem}a{color:inherit}</style><main><h1>جليس — بيئة اختبار محمية</h1><p>للمختبرين البالغين المصرح لهم فقط. جميع الإجابات والتمارين اصطناعية. لا تدخل بيانات شخصية أو بيانات طلاب. الجلسة مؤقتة وتنتهي بعد ساعتين أو إعادة تشغيل الخدمة.</p>'+
@@ -40,7 +42,8 @@ const accessPage=(active:boolean,identityMode:boolean)=>'<!doctype html><html la
   '<form method="post" action="/__jalees/login"><label for="secret">رمز الدخول</label><input id="secret" name="secret" type="password" autocomplete="off" maxlength="64" required>'+ (identityMode?'<p><label for="email">بريد حساب الاختبار</label><input id="email" name="email" type="email" autocomplete="username" maxlength="254" required></p><p><label for="password">كلمة مرور الحساب</label><input id="password" name="password" type="password" autocomplete="current-password" maxlength="256" required></p>':'')+'<label><input type="checkbox" name="adult" value="yes" required> أؤكد أنني بالغ وسأستخدم بيانات اصطناعية فقط.</label><p><button type="submit">دخول</button></p></form>')+'</main></html>'
 
 /** Dedicated protected synthetic staging boundary; never launches the loopback QA app. */
-export async function stagingApp({config,root:directory,index,clock=Date.now,identityProvider}:Options){
+export async function stagingApp({config,root:directory,index,clock=Date.now,identityProvider,checkpointRepository}:Options){
+  if(checkpointRepository && !identityProvider)throw Error('Persistent progress requires verified test identity')
   if(!index.syntheticOnly || config.accessDigest.length!==32)throw Error('Invalid protected staging inputs')
   const root=await realpath(directory)
   if(!(await stat(join(root,'assistant','index.html'))).isFile())throw Error('Build the static assistant first')
@@ -169,30 +172,126 @@ export async function stagingApp({config,root:directory,index,clock=Date.now,ide
   app.get('/__jalees/status',async req=>snapshot(authorize(req)))
   app.post<{Body:{epoch:string}}>('/__jalees/reset',{schema:body({epoch:epochSchema})},async req=>{
     const value=authorize(req)
-    if(req.body.epoch!==value.epoch || value.state.busy || value.guided.session?.isBusy())throw new Failure(409)
-    value.epoch=nonce();value.state=makeState(value.owner);value.guided=makeGuidedState(value.epoch)
+    if(req.body.epoch!==value.epoch || value.busy || value.state.busy || value.guided.busy || value.guided.session?.isBusy())throw new Failure(409)
+    value.epoch=nonce();value.state=makeState(value.owner);value.guided=makeGuidedState(value.epoch);value.checkpoint=undefined
     return snapshot(value)
   })
   app.post<{Body:Message}>('/__jalees/message',{schema:body({epoch:epochSchema,id:{type:'string',pattern:'^[a-zA-Z0-9_-]{1,80}$'},
     revision:{type:'integer',minimum:0},text:{type:'string',maxLength:1000}})},async(req,reply)=>{
     const value=authorize(req)
-    if(req.body.epoch!==value.epoch)throw new Failure(409)
+    if(req.body.epoch!==value.epoch || value.busy)throw new Failure(409)
     const controller=new AbortController()
     const cancel=()=>controller.abort(new Failure(408))
     reply.raw.once('close',cancel)
     const {id,revision,text}=req.body
     try{
-      const result=await handle({principal:value.owner,state:value.state,request:{id,revision,text,op:'message'},
-        signal:AbortSignal.any([controller.signal,value.abort.signal])})
+      const signal=AbortSignal.any([controller.signal,value.abort.signal])
+      const request={id,revision,text,op:'message' as const}
+      let result
+      if(checkpointRepository){
+        const actor=value.identity?.identity
+        if(!actor)throw new Failure(403)
+        value.busy=true
+        try{
+          if(!value.checkpoint){
+            if(revision!==0 || value.state.revision!==0)throw new Failure(409)
+            value.checkpoint=await checkpointRepository.open(actor,{kind:'general'})
+          }
+          const next=structuredClone(value.state)
+          result=await durableTurn({repository:checkpointRepository,actor,checkpoint:value.checkpoint,
+            revision,request:id,payload:[text],signal,verify:()=>verifyAccess(req,value),liveRevision:()=>value.state.revision,
+            work:async persist=>{
+              const reply=await handle({principal:value.owner,state:next,request,signal})
+              if(next.revision!==revision+1)throw new Failure(409)
+              await persist({stage:null,attempts:0,hints:0,complete:false})
+              value.state=next
+              return reply
+            },replay:()=>handle({principal:value.owner,state:value.state,request,signal}),saved:c=>{value.checkpoint=c}})
+          await verifyAccess(req,value)
+          if(authorize(req)!==value)throw new Failure(403)
+          return result
+        }finally{value.busy=false}
+      }
+      result=await handle({principal:value.owner,state:value.state,request,signal})
       await verifyAccess(req,value)
-      if(authorize(req)!==value)throw new Failure(403)
+      if(authorize(req)!==value || req.body.epoch!==value.epoch)throw new Failure(403)
       return result
     }finally{reply.raw.off('close',cancel)}
   })
   registerScopedGuidedMajlis(app,req=>{
     const value=authorize(req)
-    return {owner:value.owner,epoch:value.epoch,guided:value.guided,signal:value.abort.signal,verifyDelivery:()=>verifyAccess(req,value)}
+    return {owner:value.owner,epoch:value.epoch,guided:value.guided,signal:value.abort.signal,verifyDelivery:()=>verifyAccess(req,value),
+      persistence:checkpointRepository&&value.identity?{repository:checkpointRepository,actor:value.identity.identity,verify:()=>verifyAccess(req,value)}:undefined}
   })
+  // Archived progress only; no transcript or reconstruction of evaluator state.
+  if(checkpointRepository){
+    const refSchema={type:'string',pattern:'^[0-9a-fA-F-]{36}
+    authorize(req)
+    try{
+      const pathname=decodeURIComponent(req.url.split('?')[0])
+      if(!pathname.startsWith('/') || pathname.startsWith('/__jalees') || /[\\:\x00-\x1f\x7f]/u.test(pathname) ||
+         pathname.includes('//') || pathname.split('/').some(s=>s.startsWith('.')))throw new Failure(404)
+      const directory=!pathname.endsWith('/')&&!extname(pathname)
+      const requested=pathname.endsWith('/')?pathname+'index.html':directory?pathname+'/index.html':pathname
+      if(!mime[extname(requested)])throw new Failure(404)
+      const candidate=await realpath(resolve(root,'.'+requested))
+      const rel=relative(root,candidate)
+      if(!rel || isAbsolute(rel) || rel==='..' || rel.startsWith('..'+sep) || !(await stat(candidate)).isFile())throw new Failure(404)
+      if(directory)return reply.code(308).header('location',encodeURI(pathname)+'/').send()
+      return reply.type(mime[extname(requested)]).send(createReadStream(candidate))
+    }catch{throw new Failure(404)}
+  })
+  return app
+}
+
+export async function launchStaging(env:NodeJS.ProcessEnv){
+  const config=readStagingConfig(env)
+  const identityConfig=readIdentityConfig(env)
+  const identityProvider=identityConfig?createIdentityProvider(identityConfig):undefined
+  const dir=await mkdtemp(join(tmpdir(),'jalees-staging-'))
+  try{
+    const path=join(dir,'pilot.json')
+    await compile(fileURLToPath(new URL('../../knowledge/synthetic/pilot/',import.meta.url)),path)
+    const app=await stagingApp({config,root:fileURLToPath(new URL('../../out/',import.meta.url)),index:loadIndex(path),identityProvider})
+    app.addHook('onClose',async()=>{await rm(dir,{recursive:true,force:true})})
+    try{await app.listen({host:'0.0.0.0',port:config.port})}
+    catch(error){await app.close();throw error}
+    return app
+  }catch(error){await rm(dir,{recursive:true,force:true});throw error}
+}
+
+if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href){
+  try{
+    const app=await launchStaging(process.env)
+    console.log('JALEES protected synthetic staging ready')
+    const stop=()=>{void app.close().catch(()=>{process.exitCode=1})}
+    process.once('SIGINT',stop);process.once('SIGTERM',stop)
+  }catch{console.error('Protected staging startup failed. Check dedicated configuration and static build.');process.exitCode=1}
+}
+}
+    app.get('/__jalees/progress',async req=>{
+      const value=authorize(req)
+      if(!value.identity)throw new Failure(403)
+      const checkpoints=await checkpointRepository.list(value.identity.identity)
+      await verifyAccess(req,value)
+      return {checkpoints,resumeMode:'progress-only'}
+    })
+    app.post<{Body:CheckpointRef}>('/__jalees/progress/delete',{schema:body({id:refSchema,epoch:refSchema,revision:{type:'integer',minimum:0,maximum:160}})},async req=>{
+      const value=authorize(req)
+      if(!value.identity)throw new Failure(403)
+      if(value.busy||value.guided.busy||value.checkpoint?.id===req.body.id||value.guided.checkpoint?.id===req.body.id)throw new Failure(409)
+      await checkpointRepository.remove(value.identity.identity,req.body)
+      await verifyAccess(req,value)
+      return {deleted:true}
+    })
+    app.post('/__jalees/progress/sweep',async req=>{
+      const value=authorize(req)
+      if(!value.identity)throw new Failure(403)
+      const deleted=await checkpointRepository.sweep(value.identity.identity)
+      await verifyAccess(req,value)
+      return {deleted}
+    })
+  }
   app.get('/*',async(req,reply)=>{
     authorize(req)
     try{
