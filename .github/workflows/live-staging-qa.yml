@@ -1,0 +1,19 @@
+name: Live Staging Anonymous QA
+on:
+  push:
+    branches: [feat/ai-06-identity-persistence]
+    paths: ['scripts/verify-staging-live.mjs', '.github/workflows/live-staging-qa.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  anonymous:
+    if: github.ref == 'refs/heads/feat/ai-06-identity-persistence'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+      - run: node scripts/verify-staging-live.mjs
