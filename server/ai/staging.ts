@@ -12,6 +12,8 @@ import { createPipeline, Failure, session } from './pipeline.ts'
 import { mockProvider } from './providers.ts'
 import { makeGuidedState, registerScopedGuidedMajlis } from './guided-routes.ts'
 import { readStagingConfig } from './staging-config.ts'
+import { createIdentityProvider, readIdentityConfig, IdentityFailure } from './identity.ts'
+import type { IdentityGrant, IdentityProvider } from './identity.ts'
 
 const cookieName='__Host-jalees_staging'
 const ttl=7200000
@@ -29,16 +31,16 @@ const body=(properties:Record<string,unknown>)=>({body:{type:'object',additional
 const makeState=(owner:string)=>session(owner,'pilot',0,{mode:'general',domain:'literature',mentor:''})
 type Rate={until:number;count:number}
 type Access={owner:string;epoch:string;expires:number;state:ReturnType<typeof makeState>;
-  guided:ReturnType<typeof makeGuidedState>;abort:AbortController;rate:Rate}
-type Options={config:ReturnType<typeof readStagingConfig>;root:string;index:ReturnType<typeof loadIndex>;clock?:()=>number}
+  guided:ReturnType<typeof makeGuidedState>;abort:AbortController;rate:Rate;identity?:IdentityGrant}
+type Options={config:ReturnType<typeof readStagingConfig>;root:string;index:ReturnType<typeof loadIndex>;clock?:()=>number;identityProvider?:IdentityProvider}
 type Message={epoch:string;id:string;revision:number;text:string}
 
-const accessPage=(active:boolean)=>'<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>جليس — اختبار محمي</title><style>body{font-family:system-ui,sans-serif;background:#f8eee2;color:#06333d;max-width:32rem;margin:4rem auto;padding:1rem;line-height:1.7}input,button{font:inherit;margin:.5rem 0}input[type=password]{width:100%;box-sizing:border-box;padding:.5rem}button{padding:.5rem 1rem}a{color:inherit}</style><main><h1>جليس — بيئة اختبار محمية</h1><p>للمختبرين البالغين المصرح لهم فقط. جميع الإجابات والتمارين اصطناعية. لا تدخل بيانات شخصية أو بيانات طلاب. الجلسة مؤقتة وتنتهي بعد ساعتين أو إعادة تشغيل الخدمة.</p>'+
+const accessPage=(active:boolean,identityMode:boolean)=>'<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>جليس — اختبار محمي</title><style>body{font-family:system-ui,sans-serif;background:#f8eee2;color:#06333d;max-width:32rem;margin:4rem auto;padding:1rem;line-height:1.7}input,button{font:inherit;margin:.5rem 0}input[type=password]{width:100%;box-sizing:border-box;padding:.5rem}button{padding:.5rem 1rem}a{color:inherit}</style><main><h1>جليس — بيئة اختبار محمية</h1><p>للمختبرين البالغين المصرح لهم فقط. جميع الإجابات والتمارين اصطناعية. لا تدخل بيانات شخصية أو بيانات طلاب. الجلسة مؤقتة وتنتهي بعد ساعتين أو إعادة تشغيل الخدمة.</p>'+
   (active?'<p><a href="/assistant/">متابعة الاختبار</a></p><form method="post" action="/__jalees/logout"><button>تسجيل الخروج وإنهاء الجلسة</button></form>':
-  '<form method="post" action="/__jalees/login"><label for="secret">رمز الدخول</label><input id="secret" name="secret" type="password" autocomplete="current-password" maxlength="64" required><label><input type="checkbox" name="adult" value="yes" required> أؤكد أنني بالغ وسأستخدم بيانات اصطناعية فقط.</label><p><button type="submit">دخول</button></p></form>')+'</main></html>'
+  '<form method="post" action="/__jalees/login"><label for="secret">رمز الدخول</label><input id="secret" name="secret" type="password" autocomplete="off" maxlength="64" required>'+ (identityMode?'<p><label for="email">بريد حساب الاختبار</label><input id="email" name="email" type="email" autocomplete="username" maxlength="254" required></p><p><label for="password">كلمة مرور الحساب</label><input id="password" name="password" type="password" autocomplete="current-password" maxlength="256" required></p>':'')+'<label><input type="checkbox" name="adult" value="yes" required> أؤكد أنني بالغ وسأستخدم بيانات اصطناعية فقط.</label><p><button type="submit">دخول</button></p></form>')+'</main></html>'
 
 /** Dedicated protected synthetic staging boundary; never launches the loopback QA app. */
-export async function stagingApp({config,root:directory,index,clock=Date.now}:Options){
+export async function stagingApp({config,root:directory,index,clock=Date.now,identityProvider}:Options){
   if(!index.syntheticOnly || config.accessDigest.length!==32)throw Error('Invalid protected staging inputs')
   const root=await realpath(directory)
   if(!(await stat(join(root,'assistant','index.html'))).isFile())throw Error('Build the static assistant first')
@@ -80,7 +82,7 @@ export async function stagingApp({config,root:directory,index,clock=Date.now}:Op
   app.addHook('onClose',async()=>{for(const key of access.keys())revoke(key)})
   app.addContentTypeParser('application/x-www-form-urlencoded',{parseAs:'string'},(_req,value,done)=>done(null,value))
   app.setErrorHandler((error,_req,reply)=>{
-    const status=error instanceof Failure?error.status:
+    const status=error instanceof Failure || error instanceof IdentityFailure?error.status:
       error && typeof error==='object' && 'statusCode' in error && typeof error.statusCode==='number' && error.statusCode>=400 && error.statusCode<500?error.statusCode:503
     reply.code(status).send({kind:status===429?'quota_exhausted':status===408?'timeout':status===502?'invalid_generation':'rejected'})
   })
@@ -108,31 +110,59 @@ export async function stagingApp({config,root:directory,index,clock=Date.now}:Op
     // Revocation must remain available even after a request quota is exhausted.
     if(path.startsWith('/__jalees') && !(path==='/__jalees/logout' && req.method==='POST')){
       charge(globalRate,240);charge(value.rate,60)
+      if(identityProvider){
+        if(!value.identity)throw new Failure(403)
+        try{
+          const identity=await identityProvider.verify(value.identity.token)
+          if(identity.subject!==value.identity.identity.subject || identity.sessionId!==value.identity.identity.sessionId || lookup(req)!==value)throw new Failure(403)
+        }catch(error){
+          if((error instanceof IdentityFailure || error instanceof Failure) && error.status===403)revoke(credential(req))
+          throw error
+        }
+      }
     }
   })
   app.get('/healthz',async()=>({ok:true}))
   app.get('/__jalees/login',async(req,reply)=>reply.type('text/html; charset=utf-8')
     .header('content-security-policy',"default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
-    .send(accessPage(!!lookup(req))))
+    .send(accessPage(!!lookup(req),!!identityProvider)))
   app.post('/__jalees/login',async(req,reply)=>{
-    if(typeof req.body!=='string' || req.body.length>512)throw new Failure(400)
+    if(typeof req.body!=='string' || req.body.length>2048)throw new Failure(400)
     const form=new URLSearchParams(req.body)
     const secret=form.get('secret')??''
-    if([...form.keys()].sort().join(',')!=='adult,secret' || form.get('adult')!=='yes' ||
+    if([...form.keys()].sort().join(',')!==(identityProvider?'adult,email,password,secret':'adult,secret') || form.get('adult')!=='yes' ||
        !/^[a-f0-9]{64}$/.test(secret) || !timingSafeEqual(hash(secret),config.accessDigest))throw new Failure(403)
     prune()
     const prior=credential(req)
     if(access.size>=8 && !access.has(prior))throw new Failure(429)
+    const identity=identityProvider?await identityProvider.login(form.get('email')??'',form.get('password')??''):undefined
+    // Recheck the cap after network I/O; never attach a new account to old conversation state.
+    prune()
+    if(access.size>=8 && !access.has(prior)){
+      if(identity)await identityProvider?.logout(identity.token).catch(()=>{})
+      throw new Failure(429)
+    }
+    const remaining=identity?Math.min(ttl,identity.identity.expiresAt-clock()):ttl
+    if(remaining<1000){if(identity)await identityProvider?.logout(identity.token).catch(()=>{});throw new Failure(403)}
+    const previous=access.get(prior)?.identity
     revoke(prior)
+    if(previous)await identityProvider?.logout(previous.token).catch(()=>{})
+    // No await between the final capacity check and insertion.
+    prune()
+    if(access.size>=8){if(identity)await identityProvider?.logout(identity.token).catch(()=>{});throw new Failure(429)}
     const token=randomBytes(32).toString('hex')
     const owner=randomUUID(),epoch=nonce()
-    access.set(hash(token).toString('hex'),{owner,epoch,expires:clock()+ttl,state:makeState(owner),
-      guided:makeGuidedState(epoch),abort:new AbortController(),rate:{until:0,count:0}})
-    return reply.header('set-cookie',cookie(token,ttl/1000)).code(303).header('location','/assistant/').send()
+    access.set(hash(token).toString('hex'),{owner,epoch,expires:Math.min(clock()+remaining,identity?.identity.expiresAt??Infinity),state:makeState(owner),
+      guided:makeGuidedState(epoch),abort:new AbortController(),rate:{until:0,count:0},identity})
+    return reply.header('set-cookie',cookie(token,Math.floor(remaining/1000))).code(303).header('location','/assistant/').send()
   })
   app.post('/__jalees/logout',async(req,reply)=>{
-    authorize(req);revoke(credential(req))
-    return reply.header('set-cookie',cookie('',0)).code(303).header('location','/__jalees/login').send()
+    const value=authorize(req);revoke(credential(req))
+    reply.header('set-cookie',cookie('',0))
+    if(value.identity && identityProvider){
+      try{await identityProvider.logout(value.identity.token)}catch{return reply.code(503).send({kind:'local_logout_complete_remote_unconfirmed'})}
+    }
+    return reply.code(303).header('location','/__jalees/login').send()
   })
   app.get('/__jalees/status',async req=>snapshot(authorize(req)))
   app.post<{Body:{epoch:string}}>('/__jalees/reset',{schema:body({epoch:epochSchema})},async req=>{
@@ -181,11 +211,13 @@ export async function stagingApp({config,root:directory,index,clock=Date.now}:Op
 
 export async function launchStaging(env:NodeJS.ProcessEnv){
   const config=readStagingConfig(env)
+  const identityConfig=readIdentityConfig(env)
+  const identityProvider=identityConfig?createIdentityProvider(identityConfig):undefined
   const dir=await mkdtemp(join(tmpdir(),'jalees-staging-'))
   try{
     const path=join(dir,'pilot.json')
     await compile(fileURLToPath(new URL('../../knowledge/synthetic/pilot/',import.meta.url)),path)
-    const app=await stagingApp({config,root:fileURLToPath(new URL('../../out/',import.meta.url)),index:loadIndex(path)})
+    const app=await stagingApp({config,root:fileURLToPath(new URL('../../out/',import.meta.url)),index:loadIndex(path),identityProvider})
     app.addHook('onClose',async()=>{await rm(dir,{recursive:true,force:true})})
     try{await app.listen({host:'0.0.0.0',port:config.port})}
     catch(error){await app.close();throw error}
