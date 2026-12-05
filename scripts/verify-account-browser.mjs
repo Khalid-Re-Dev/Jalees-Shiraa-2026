@@ -233,7 +233,9 @@ async function run(){
     await b.getByRole('heading',{name:/مَن يرافقك إلى المعنى/}).waitFor()
     assert.deepEqual(await progress(b),[guided])
     await logout(a,desktop)
-    assert.equal((await api(a,'status')).status,403)
+    // The login document deliberately blocks fetch with CSP. Test the old
+    // cookie against the gateway directly rather than weakening that policy.
+    assert.equal((await app.inject({url:'/__jalees/status',headers:{host,cookie:'__Host-jalees_staging='+ca.value}})).statusCode,403)
     await login(a,accounts[1])
     assert.deepEqual(await progress(a),[guided])
     assert.equal((await api(a,'status')).body.revision,0)
