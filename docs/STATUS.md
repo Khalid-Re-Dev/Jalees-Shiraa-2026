@@ -122,3 +122,7 @@ The local Majlis now integrates mentor and level selection, guided evidence-base
 ## Integrated engineering baseline — pending operator review
 
 The [checkpoint](INTEGRATION-CHECKPOINT.md) verifies the four phase boundaries and adds two integration corrections: fixed synthetic message enforcement in the environment-launched internal gateway and epoch rotation on guided reset. All 81 tests, quality checks and production build passed locally. The static export remains public-facing; the dynamic assistant and educational Majlis remain private QA modes. The [AI-06 identity and persistence proposal](AI-06-PERSISTENCE-PLAN.md) awaits approval. Scientific review and production release remain pending.
+
+## STG-01A — staging architecture and configuration
+
+2026-12-05: verified development HEAD, draft PR #3, successful Actions 47536298677 and unchanged public Static Site settings via connectors. Started isolated staging branch. See STG-01-PROTECTED-STAGING.md. Added dedicated fail-closed configuration parser and tests; not wired to a listener. Full regression and deployment pending. No service created or changed; no live provider, database or knowledge promotion.
