@@ -106,3 +106,7 @@ Measured 2a7ebe2 CI baseline: 28/42 general routing, 24/42 top-1, 26/42 expected
 ## AI-04C.2 — local review pending
 
 At baseline 6a8bdde, combined Arabic retrieval top-1 was 35/42. Scoped expansion and definition ranking brought it to 38/42, with routing 41/42, inclusion 38/42 and paraphrases 21/21. Host-bound Majlis openings reached 3/3 offline. Original development top-1 is 17/21. All 71 tests, typecheck, lint, audit, evaluation, both mock benchmarks and production build passed locally. Audit remains release-blocked at zero approvals. See the [retrieval review](AI-04C-RETRIEVAL-REVIEW.md) for remaining misses and independent review gates.
+
+## AI-04D — dynamic local mock and educator review
+
+Explicit dynamic mock mode accepts novel synthetic questions through the authenticated loopback assistant. Restricted live mode retains its allowlist. On supported Node 24.22.3 all 74 tests, both mock benchmarks and the production build passed. Development routing/top-1/inclusion remain 41/42, 38/42 and 38/42. The [implementation report](AI-04D.md) records the frozen evaluation files, browser checks and outstanding release gates. The [educator packet](AI-04D-EDUCATOR-REVIEW.md) covers all 24 unapproved drafts.

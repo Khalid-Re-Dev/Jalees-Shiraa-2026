@@ -39,7 +39,9 @@ export function AssistantPreview() {
   const needsReset = local && !!localSession && localSession.revision!==0
   const unresolved = local && (last?.status==='failed' || last?.status==='cancelled')
   const blocked = local && (!localSession || localError || resetting || needsReset || unresolved)
-  const localLabel=localSession?.mode==='groq'?'اختبار حي · Qwen':'اختبار محلي · مزود محاكى'
+  const dynamicMock=localSession?.mode==='dynamic-mock'
+  const restricted=local && !dynamicMock
+  const localLabel=dynamicMock?'محاكاة محلية ديناميكية':localSession?.mode==='groq'?'اختبار حي · Groq':'اختبار محلي · مزود محاكى'
   const expression = mascotFor(pending ? 'sending' : last?.status === 'failed' ? 'provider_error' :
     last?.status === 'accepted' && last.reply?.kind === 'explanation' ? 'accepted' :
     last?.reply?.kind==='clarification'?'clarification':'ready')
@@ -70,7 +72,7 @@ export function AssistantPreview() {
 
   function send(text: string) {
     const prompt = text.trim()
-    if (!prompt || pending || full || blocked || prompt.length > previewLimit || (local && !allowedLocalPrompt(prompt))) return
+    if (!prompt || pending || full || blocked || prompt.length > previewLimit || (restricted && !allowedLocalPrompt(prompt))) return
     dispatch({ type: 'send', id: local ? crypto.randomUUID() : String(++sequence.current), prompt })
     setDraft('')
     composer.current?.focus()
@@ -100,7 +102,7 @@ export function AssistantPreview() {
           <Icon name="book" /> اختر جليسك
         </Link>
       </div>
-      <p className={styles.notice}><Icon name="shield" /> {local ? (localSession ? localLabel+' — تجربة خاصة للبالغين بأسئلة اصطناعية محددة فقط. لا تدخل بيانات شخصية أو بيانات طلاب.' : 'جارٍ التحقق من جلسة الاختبار المحلية…') : 'معاينة محلية ببيانات اصطناعية وردود معدّة للاختبار. لا يوجد اتصال حي بالنموذج، ولا تُحفظ رسائلك أو تُرسل إلى خادم.'}</p>
+      <p className={styles.notice}><Icon name="shield" /> {local ? (localSession ? localLabel+(dynamicMock?' — اكتب سؤالًا اصطناعيًا من إنشائك. الإجابات محاكاة للاختبار.':' — تجربة بأسئلة اصطناعية محددة فقط.')+' للبالغين فقط. لا تدخل بيانات شخصية أو بيانات طلاب.' : 'جارٍ التحقق من جلسة الاختبار المحلية…') : 'معاينة محلية ببيانات اصطناعية وردود معدّة للاختبار. لا يوجد اتصال حي بالنموذج، ولا تُحفظ رسائلك أو تُرسل إلى خادم.'}</p>
       {local && localError && <p role="alert" className={styles.notice}>تعذّر الوصول إلى جلسة الاختبار. أعد تحميل الصفحة أو أعد تشغيل الخادم المحلي عند انتهاء الجلسة.</p>}
       {needsReset && <p className={styles.notice}>توجد جلسة سابقة على الخادم. ابدأ محادثة جديدة قبل إرسال الأسئلة.</p>}
       <div className={styles.workspace}>
@@ -121,7 +123,7 @@ export function AssistantPreview() {
               <Icon name="shield" /><span>اختبار تعذّر الخدمة</span><Icon name="arrow" />
             </button>}
           </div>
-          <p className={styles.small}>{local?'المعرفة اصطناعية وليست موسوعة علمية معتمدة. اختر سؤالاً من القائمة.':'هذه المساحة للمراجعة البصرية فقط. المعرفة العلمية والسياسات الجديدة ما زالت قيد الاعتماد.'}</p>
+          <p className={styles.small}>{dynamicMock?'يمكنك اختيار مثال أو كتابة سؤالك الاصطناعي.':local?'المعرفة اصطناعية وليست موسوعة علمية معتمدة. اختر سؤالاً من القائمة.':'هذه المساحة للمراجعة البصرية فقط. المعرفة العلمية والسياسات الجديدة ما زالت قيد الاعتماد.'}</p>
         </aside>
         <section className={styles.chat} aria-label="المحادثة التجريبية">
           <header className={styles.chatHeader}>
@@ -183,9 +185,9 @@ export function AssistantPreview() {
             <div className={styles.composerActions}>
               <span className={styles.small}>{draft.length} / {previewLimit}</span>
               {pending ? <button type="button" className="secondary-button" onClick={() => dispatch({ type: 'cancel' })}><Icon name="close" className="size-4" /> إيقاف</button>
-                : <button type="submit" className="primary-button" disabled={!draft.trim() || full || blocked || (local&&!allowedLocalPrompt(draft.trim()))}>إرسال <Icon name="arrow" className="size-4" /></button>}
+                : <button type="submit" className="primary-button" disabled={!draft.trim() || full || blocked || (restricted&&!allowedLocalPrompt(draft.trim()))}>إرسال <Icon name="arrow" className="size-4" /></button>}
             </div>
-            <p id="assistant-composer-note" className={styles.small}>{full ? 'ابدأ محادثة جديدة لمتابعة التجربة.' : local ? (unresolved?'أعد المحاولة أو ابدأ محادثة جديدة قبل إرسال سؤال آخر.':'اختر أحد الأسئلة الاصطناعية المحددة. لا تدخل بيانات شخصية.') : 'معاينة غير متصلة بالذكاء الاصطناعي · لا تدخل بيانات شخصية.'}</p>
+            <p id="assistant-composer-note" className={styles.small}>{full ? 'ابدأ محادثة جديدة لمتابعة التجربة.' : local ? (unresolved?'أعد المحاولة أو ابدأ محادثة جديدة قبل إرسال سؤال آخر.':dynamicMock?'اكتب سؤالًا اصطناعيًا فقط.':'اختر أحد الأسئلة الاصطناعية المحددة. لا تدخل بيانات شخصية.') : 'معاينة غير متصلة بالذكاء الاصطناعي · لا تدخل بيانات شخصية.'}</p>
           </form>
         </section>
       </div>

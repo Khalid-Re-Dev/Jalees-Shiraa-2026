@@ -122,7 +122,7 @@ export function createPipeline({ index, provider, policy, metrics = () => {}, ti
       if (++rate.count > perMinute) throw new Failure(429)
       if (state.busy) throw new Failure(409)
       state.busy = locked = true
-      const fingerprint = digest(request)
+      const fingerprint = digest([request,state.lesson,state.scope,state.exerciseId])
       const previous = state.recent.get(request.id)
       if (previous && previous.fingerprint !== fingerprint) throw new Failure(409)
       if (!previous && request.revision !== state.revision) throw new Failure(409)
@@ -140,7 +140,7 @@ export function createPipeline({ index, provider, policy, metrics = () => {}, ti
       if (decision?.allow !== true || (state.scope && !policyAllows(state.scope,request.text))) throw new Failure(403)
       if (previous) {
         // After subsequent turns an old reply could disclose superseded permissions.
-        if (previous.reply.revision !== state.revision) throw new Failure(409)
+        if (previous.reply.revision !== state.revision || previous.reply.stage !== state.stage) throw new Failure(409)
         m.path = 'replay'; m.outcome = 'ok'
         return structuredClone(previous.reply)
       }

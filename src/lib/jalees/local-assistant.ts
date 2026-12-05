@@ -12,12 +12,12 @@ export const localPrompts = [
 ] as const
 export const localFollowup = 'وضح أكثر'
 export const allowedLocalPrompt = (text:string) => [...localPrompts,localFollowup].some(p=>p===text)
-export type LocalSession = { epoch:string; revision:number; mode:'mock'|'groq' }
+export type LocalSession = { epoch:string; revision:number; mode:'mock'|'dynamic-mock'|'groq' }
 const object=(value:unknown):value is Record<string,unknown>=>!!value && typeof value==='object' && !Array.isArray(value)
 export function decodeSession(value:unknown):LocalSession {
   if(!object(value) || typeof value.epoch!=='string' || !/^[a-f0-9]{32}$/.test(value.epoch) ||
      typeof value.revision!=='number' || !Number.isSafeInteger(value.revision) || value.revision<0 ||
-     (value.mode!=='mock' && value.mode!=='groq')) throw Error('Invalid local session')
+     (value.mode!=='mock' && value.mode!=='dynamic-mock' && value.mode!=='groq')) throw Error('Invalid local session')
   return {epoch:value.epoch,revision:value.revision,mode:value.mode}
 }
 export function decodeLocalReply(value:unknown,revision:number):PreviewReply {

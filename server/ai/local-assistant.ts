@@ -10,7 +10,7 @@ import { compile } from './compile.ts'
 import { loadIndex } from './retrieval.ts'
 import { createInternalPipeline } from './app.ts'
 import { Failure, session } from './pipeline.ts'
-import { configuredProvider } from './providers.ts'
+import { configuredProvider, mockProvider } from './providers.ts'
 import type { Provider } from './dialogue.ts'
 import { allowedLocalPrompt, localOrigin } from '../../src/lib/jalees/local-assistant.ts'
 
@@ -26,11 +26,13 @@ const mime:Record<string,string> = {
 }
 const epochSchema={type:'string',pattern:'^[a-f0-9]{32}$'}
 type Message={epoch:string;id:string;revision:number;text:string}
-type Options={root:string;index:ReturnType<typeof loadIndex>;provider:Provider;mode:'mock'|'groq';metrics?:(sample:Record<string,number|string|boolean|null>)=>void}
+type Options={root:string;index:ReturnType<typeof loadIndex>;provider:Provider;mode:'mock'|'groq';dynamicMock?:boolean;metrics?:(sample:Record<string,number|string|boolean|null>)=>void}
 
 /** Single-operator, synthetic-only loopback QA server; not a production auth mechanism. */
 export async function localAssistantApp(options:Options){
   if(!options.index.syntheticOnly) throw Error('Local assistant requires a synthetic index')
+  if(options.dynamicMock && (options.mode!=='mock' || options.provider!==mockProvider))
+    throw Error('Dynamic input requires the built-in mock provider')
   const root=await realpath(options.root)
   if(!(await stat(join(root,'assistant','index.html'))).isFile()) throw Error('Build the static assistant first')
   const app=Fastify({logger:false,bodyLimit:8192,requestTimeout:8000,connectionTimeout:10000,
@@ -43,7 +45,7 @@ export async function localAssistantApp(options:Options){
   const makeState=()=>session(principal,'pilot',0,{mode:'general',domain:'literature',mentor:''})
   let state=makeState()
   const handle=createInternalPipeline(options)
-  const snapshot=()=>({epoch,revision:state.revision,mode:options.mode})
+  const snapshot=()=>({epoch,revision:state.revision,mode:options.dynamicMock ? 'dynamic-mock' : options.mode})
   app.addHook('onRequest',async(req,reply)=>{
     reply.header('cache-control','private, no-store').header('referrer-policy','no-referrer').header('x-content-type-options','nosniff')
     if(req.headers.host!==host || (req.headers.origin && req.headers.origin!==localOrigin)) throw new Failure(403)
@@ -78,7 +80,7 @@ export async function localAssistantApp(options:Options){
       revision:{type:'integer',minimum:0},text:{type:'string',maxLength:1000}}}}},async(req,reply)=>{
     authorize(req)
     if(req.body.epoch!==epoch) throw new Failure(409)
-    if(!allowedLocalPrompt(req.body.text)) throw new Failure(403)
+    if(!req.body.text.trim() || (!options.dynamicMock && !allowedLocalPrompt(req.body.text))) throw new Failure(403)
     const controller=new AbortController()
     const cancel=()=>controller.abort(new Failure(408))
     reply.raw.once('close',cancel)
@@ -106,12 +108,14 @@ export async function launchLocalAssistant(env:NodeJS.ProcessEnv){
       env.CI || env.NODE_ENV==='production' || env.NODE_ENV==='test') throw Error('Local assistant disabled')
   const mode=env.AI_PROVIDER??'mock'
   if(mode!=='mock'&&mode!=='groq') throw Error('Unknown provider')
+  const dynamicMock=env.AI_LOCAL_DYNAMIC_MOCK==='true'
+  if(dynamicMock && mode!=='mock') throw Error('Dynamic input requires mock mode')
   const provider=configuredProvider(env)
   const dir=await mkdtemp(join(tmpdir(),'jalees-local-'))
   try{
     const path=join(dir,'pilot.json')
     await compile(fileURLToPath(new URL('../../knowledge/synthetic/pilot/',import.meta.url)),path)
-    const {app,launchUrl}=await localAssistantApp({root:fileURLToPath(new URL('../../out/',import.meta.url)),index:loadIndex(path),provider,mode})
+    const {app,launchUrl}=await localAssistantApp({root:fileURLToPath(new URL('../../out/',import.meta.url)),index:loadIndex(path),provider,mode,dynamicMock})
     app.addHook('onClose',async()=>{await rm(dir,{recursive:true,force:true})})
     try{await app.listen({host:'127.0.0.1',port:3102})}
     catch(error){await app.close();throw error}

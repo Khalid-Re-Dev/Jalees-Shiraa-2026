@@ -11,7 +11,7 @@ import { mockProvider } from '../server/ai/providers.ts'
 import { decodeLocalReply,decodeSession,localPrompts,localOrigin } from '../src/lib/jalees/local-assistant.ts'
 
 const host=new URL(localOrigin).host
-async function setup(t,provider=mockProvider){
+async function setup(t,provider=mockProvider,mode='mock',dynamicMock=false,metrics){
   const dir=await mkdtemp(join(tmpdir(),'jalees-local-test-'))
   t.after(()=>rm(dir,{recursive:true,force:true}))
   const path=join(dir,'index.json'),root=join(dir,'out')
@@ -19,7 +19,7 @@ async function setup(t,provider=mockProvider){
   await mkdir(join(root,'assistant'),{recursive:true})
   await writeFile(join(root,'assistant','index.html'),'<html>assistant</html>')
   await writeFile(join(dir,'private.txt'),'not public')
-  const {app,launchUrl}=await localAssistantApp({root,index:loadIndex(path),provider,mode:'mock'})
+  const {app,launchUrl}=await localAssistantApp({root,index:loadIndex(path),provider,mode,dynamicMock,metrics})
   t.after(()=>app.close())
   const entry=new URL(launchUrl).pathname
   const request=(method,url,body,headers={})=>app.inject({method,url,headers:{host,...headers},...(body?{payload:body}:{})})
@@ -89,4 +89,41 @@ test('local assistant startup is fail-closed outside explicit adult internal syn
   await assert.rejects(launchLocalAssistant({}),/disabled/)
   await assert.rejects(launchLocalAssistant({AI_LOCAL_ASSISTANT:'true',AI_INTERNAL_TEST:'true',AI_ADULT_SYNTHETIC_TEST:'true',CI:'true'}),/disabled/)
   await assert.rejects(launchLocalAssistant({AI_LOCAL_ASSISTANT:'true',AI_INTERNAL_TEST:'true',AI_ADULT_SYNTHETIC_TEST:'true',NODE_ENV:'production'}),/disabled/)
+})
+
+test('dynamic mock routes new questions and followups, switches domains and clears stale evidence',async t=>{
+  const events=[]
+  const {request,claim}=await setup(t,mockProvider,'mock',true,event=>events.push(event))
+  const headers={cookie:await claim(),origin:localOrigin}
+  const {epoch,mode}=decodeSession((await request('GET','/__jalees/status',undefined,headers)).json())
+  assert.equal(mode,'dynamic-mock')
+  let revision=0
+  async function turn(text,kind){
+    const body={epoch,id:'turn-'+revision,revision,text}
+    const response=await request('POST','/__jalees/message',body,headers)
+    assert.equal(response.statusCode,200,text)
+    const reply=decodeLocalReply(response.json(),revision++)
+    assert.equal(reply.kind,kind,text)
+    if(kind!=='explanation')assert.equal(events.at(-1).calls,0)
+    return reply.source?.id
+  }
+  const grammar=await turn('هل الفاعل مرفوع؟','explanation')
+  assert.equal(await turn('وضح أكثر','explanation'),grammar)
+  const poetry=await turn('كيف أعرف القافية؟','explanation')
+  assert.notEqual(poetry,grammar)
+  await turn('فاعل تشبيه','clarification')
+  await turn('وضح أكثر','insufficient_knowledge')
+  await turn('مجرة زحل','insufficient_knowledge')
+})
+test('live transport rejects arbitrary text before generation and dynamic mode rejects injected providers',async t=>{
+  let calls=0
+  const fake=async()=>{calls++;throw Error('unexpected provider call')}
+  const {request,claim}=await setup(t,fake,'groq')
+  const headers={cookie:await claim(),origin:localOrigin}
+  const {epoch}=decodeSession((await request('GET','/__jalees/status',undefined,headers)).json())
+  const response=await request('POST','/__jalees/message',{epoch,revision:0,id:'live',text:'هل الفاعل مرفوع؟'},headers)
+  assert.equal(response.statusCode,403)
+  assert.equal(calls,0)
+  await assert.rejects(setup(t,fake,'mock',true),/built-in mock/)
+  await assert.rejects(setup(t,mockProvider,'groq',true),/built-in mock/)
 })
