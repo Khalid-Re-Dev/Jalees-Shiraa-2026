@@ -4,6 +4,7 @@ import { policyAllows } from './dialogue.ts'
 import { mockProvider } from './providers.ts'
 import { cost, digest, terms } from './retrieval.ts'
 import { Failure } from './pipeline.ts'
+import type { Projection } from './checkpoint-repository.ts'
 
 export const exercises = {
   'al-jurjani': {synthetic:true,mode:'majlis',hint:'قارن موضع عبارة المكان في الجملتين، ثم سمّ ما لفت انتباهك.',id:'qa-order',lesson:'arrangement',objective:'بيان أثر تقديم المكان في النظم',opening:'سنقارن ترتيب عبارتين.',observation:'أي عبارة مكانية تغيّر موضعها؟',analysis:'كيف يؤثر تقديم المكان في قراءتك؟',text:'وقف الطفل عند النافذة. عند النافذة وقف الطفل.'},
@@ -127,7 +128,7 @@ export function guidedSession(owner:string,mentor:Mentor,level:Level='foundation
   let last:{id:string;hash:string}|undefined
   const seen=new Set<string>()
   let busy=false
-  return {isBusy:()=>busy,snapshot:()=>view(structuredClone(state)),async turn(actor:string,input:Input,signal:AbortSignal){
+  return {isBusy:()=>busy,snapshot:()=>view(structuredClone(state)),async turn(actor:string,input:Input,signal:AbortSignal,beforeCommit?:(projection:Projection)=>Promise<void>){
     if(actor!==owner)throw new Failure(403)
     if(input.session!==state.session||busy)throw new Failure(409)
     signal.throwIfAborted()
@@ -144,7 +145,9 @@ export function guidedSession(owner:string,mentor:Mentor,level:Level='foundation
         next.complete || next.completed.length>state.completed.length?'accepted':'clarification'
       next.transcript.push({stage:state.stage,question:question(state),response:input.action==='ready'?'أنا مستعد':input.action==='hint'?'طلب تلميح':input.text,
         evidence:input.action==='respond'?input.evidence:'',feedback:next.message,event})
-      next.revision++;state=next;seen.add(input.id);last={id:input.id,hash}
+      next.revision++
+      if(beforeCommit)await beforeCommit({stage:next.stage,attempts:next.attempts,hints:next.hintsUsed,complete:next.complete})
+      state=next;seen.add(input.id);last={id:input.id,hash}
       return view(structuredClone(state))
     }finally{busy=false}
   }}
