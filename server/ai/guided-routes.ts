@@ -73,7 +73,7 @@ export function registerScopedGuidedMajlis(app:FastifyInstance,resolveScope:(req
       if(verifyDelivery)await verifyDelivery()
       if(signal){
         const current=resolveScope(req)
-        if(current.owner!==owner || current.guided!==guided || current.signal?.aborted)throw new Failure(403)
+        if(current.owner!==owner || current.guided!==guided || guided.session!==session || guided.generation!==req.body.epoch || current.signal?.aborted)throw new Failure(403)
       }
       return result
     }finally{reply.raw.off('close',cancel)}
