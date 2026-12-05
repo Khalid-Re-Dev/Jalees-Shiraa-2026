@@ -1,0 +1,196 @@
+import Fastify from 'fastify'
+import type { FastifyRequest } from 'fastify'
+import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto'
+import { createReadStream } from 'node:fs'
+import { mkdtemp, realpath, rm, stat } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { extname, isAbsolute, join, relative, resolve, sep } from 'node:path'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+import { compile } from './compile.ts'
+import { loadIndex } from './retrieval.ts'
+import { createPipeline, Failure, session } from './pipeline.ts'
+import { mockProvider } from './providers.ts'
+import { makeGuidedState, registerScopedGuidedMajlis } from './guided-routes.ts'
+import { readStagingConfig } from './staging-config.ts'
+
+const cookieName='__Host-jalees_staging'
+const ttl=7200000
+const nonce=()=>randomBytes(16).toString('hex')
+const hash=(text:string)=>createHash('sha256').update(text,'utf8').digest()
+const cookie=(value:string,age:number)=>cookieName+'='+value+'; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age='+age
+const mime:Record<string,string>={
+  '.html':'text/html; charset=utf-8','.js':'application/javascript; charset=utf-8','.css':'text/css; charset=utf-8',
+  '.json':'application/json; charset=utf-8','.txt':'text/plain; charset=utf-8','.svg':'image/svg+xml',
+  '.webp':'image/webp','.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.avif':'image/avif',
+  '.ico':'image/x-icon','.woff2':'font/woff2','.woff':'font/woff'
+}
+const epochSchema={type:'string',pattern:'^[a-f0-9]{32}$'}
+const body=(properties:Record<string,unknown>)=>({body:{type:'object',additionalProperties:false,required:Object.keys(properties),properties}})
+const makeState=(owner:string)=>session(owner,'pilot',0,{mode:'general',domain:'literature',mentor:''})
+type Rate={until:number;count:number}
+type Access={owner:string;epoch:string;expires:number;state:ReturnType<typeof makeState>;
+  guided:ReturnType<typeof makeGuidedState>;abort:AbortController;rate:Rate}
+type Options={config:ReturnType<typeof readStagingConfig>;root:string;index:ReturnType<typeof loadIndex>;clock?:()=>number}
+type Message={epoch:string;id:string;revision:number;text:string}
+
+const accessPage=(active:boolean)=>'<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>جليس — اختبار محمي</title><style>body{font-family:system-ui,sans-serif;background:#f8eee2;color:#06333d;max-width:32rem;margin:4rem auto;padding:1rem;line-height:1.7}input,button{font:inherit;margin:.5rem 0}input[type=password]{width:100%;box-sizing:border-box;padding:.5rem}button{padding:.5rem 1rem}a{color:inherit}</style><main><h1>جليس — بيئة اختبار محمية</h1><p>للمختبرين البالغين المصرح لهم فقط. جميع الإجابات والتمارين اصطناعية. لا تدخل بيانات شخصية أو بيانات طلاب. الجلسة مؤقتة وتنتهي بعد ساعتين أو إعادة تشغيل الخدمة.</p>'+
+  (active?'<p><a href="/assistant/">متابعة الاختبار</a></p><form method="post" action="/__jalees/logout"><button>تسجيل الخروج وإنهاء الجلسة</button></form>':
+  '<form method="post" action="/__jalees/login"><label for="secret">رمز الدخول</label><input id="secret" name="secret" type="password" autocomplete="current-password" maxlength="64" required><label><input type="checkbox" name="adult" value="yes" required> أؤكد أنني بالغ وسأستخدم بيانات اصطناعية فقط.</label><p><button type="submit">دخول</button></p></form>')+'</main></html>'
+
+/** Dedicated protected synthetic staging boundary; never launches the loopback QA app. */
+export async function stagingApp({config,root:directory,index,clock=Date.now}:Options){
+  if(!index.syntheticOnly || config.accessDigest.length!==32)throw Error('Invalid protected staging inputs')
+  const root=await realpath(directory)
+  if(!(await stat(join(root,'assistant','index.html'))).isFile())throw Error('Build the static assistant first')
+  const host=new URL(config.origin).host
+  const app=Fastify({logger:false,bodyLimit:8192,requestTimeout:8000,connectionTimeout:10000,
+    ajv:{customOptions:{removeAdditional:false,coerceTypes:false}}})
+  const access=new Map<string,Access>()
+  const loginRate:Rate={until:0,count:0},globalRate:Rate={until:0,count:0}
+  function charge(rate:Rate,limit:number){
+    const now=clock()
+    if(rate.until<=now){rate.until=now+60000;rate.count=0}
+    if(++rate.count>limit)throw new Failure(429)
+  }
+  function revoke(key:string){
+    const value=access.get(key)
+    access.delete(key)
+    value?.abort.abort(new Failure(403))
+  }
+  function prune(){
+    for(const [key,value] of access)if(value.expires<=clock())revoke(key)
+  }
+  function credential(req:FastifyRequest){
+    const cookies=(req.headers.cookie??'').split(';').map(v=>v.trim()).filter(v=>v.startsWith(cookieName+'='))
+    const token=cookies.length===1?cookies[0].slice(cookieName.length+1):''
+    return /^[a-f0-9]{64}$/.test(token)?hash(token).toString('hex'):''
+  }
+  function lookup(req:FastifyRequest){
+    prune()
+    return access.get(credential(req))
+  }
+  function authorize(req:FastifyRequest){
+    const value=lookup(req)
+    if(!value)throw new Failure(403)
+    return value
+  }
+  const handle=createPipeline({index,provider:mockProvider,policy:({principal})=>({allow:[...access.values()].some(a=>a.owner===principal && a.expires>clock())}),
+    inputBudget:16384,inputTokens:4096,outputBudget:512,outputBytes:4096,countTokens:text=>Buffer.byteLength(text,'utf8')})
+  const snapshot=(value:Access)=>({epoch:value.epoch,revision:value.state.revision,mode:'staging-mock' as const})
+  app.addHook('onClose',async()=>{for(const key of access.keys())revoke(key)})
+  app.addContentTypeParser('application/x-www-form-urlencoded',{parseAs:'string'},(_req,value,done)=>done(null,value))
+  app.setErrorHandler((error,_req,reply)=>{
+    const status=error instanceof Failure?error.status:
+      error && typeof error==='object' && 'statusCode' in error && typeof error.statusCode==='number' && error.statusCode>=400 && error.statusCode<500?error.statusCode:503
+    reply.code(status).send({kind:status===429?'quota_exhausted':status===408?'timeout':status===502?'invalid_generation':'rejected'})
+  })
+  app.addHook('onRequest',async(req,reply)=>{
+    reply.header('cache-control','private, no-store').header('referrer-policy','no-referrer')
+      .header('x-content-type-options','nosniff').header('x-frame-options','DENY')
+      .header('x-robots-tag','noindex, nofollow, noarchive')
+      .header('content-security-policy',"frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'self'")
+    const path=req.url.split('?')[0]
+    if(req.headers.origin && req.headers.origin!==config.origin)throw new Failure(403)
+    // Minimal platform health endpoint; no application state or credentials.
+    if(req.method==='GET' && path==='/healthz')return
+    if(req.headers.host!==host || !['GET','HEAD','POST'].includes(req.method) ||
+       (req.method==='POST' && req.headers.origin!==config.origin))throw new Failure(403)
+    if(path==='/__jalees/login' && req.method==='GET')return
+    if(path==='/__jalees/login' && req.method==='POST'){charge(loginRate,10);return}
+    const value=lookup(req)
+    if(!value){
+      if(req.method==='GET' && !path.startsWith('/__jalees') && req.headers.accept?.includes('text/html')){
+        return reply.code(303).header('location','/__jalees/login').send()
+      }
+      throw new Failure(403)
+    }
+    if(path.startsWith('/__jalees')){charge(globalRate,240);charge(value.rate,60)}
+  })
+  app.get('/healthz',async()=>({ok:true}))
+  app.get('/__jalees/login',async(req,reply)=>reply.type('text/html; charset=utf-8')
+    .header('content-security-policy',"default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
+    .send(accessPage(!!lookup(req))))
+  app.post('/__jalees/login',async(req,reply)=>{
+    if(typeof req.body!=='string' || req.body.length>512)throw new Failure(400)
+    const form=new URLSearchParams(req.body)
+    const secret=form.get('secret')??''
+    if([...form.keys()].sort().join(',')!=='adult,secret' || form.get('adult')!=='yes' ||
+       !/^[a-f0-9]{64}$/.test(secret) || !timingSafeEqual(hash(secret),config.accessDigest))throw new Failure(403)
+    prune()
+    const prior=credential(req)
+    if(access.size>=8 && !access.has(prior))throw new Failure(429)
+    revoke(prior)
+    const token=randomBytes(32).toString('hex')
+    const owner=randomUUID(),epoch=nonce()
+    access.set(hash(token).toString('hex'),{owner,epoch,expires:clock()+ttl,state:makeState(owner),
+      guided:makeGuidedState(epoch),abort:new AbortController(),rate:{until:0,count:0}})
+    return reply.header('set-cookie',cookie(token,ttl/1000)).code(303).header('location','/assistant/').send()
+  })
+  app.post('/__jalees/logout',async(req,reply)=>{
+    authorize(req);revoke(credential(req))
+    return reply.header('set-cookie',cookie('',0)).code(303).header('location','/__jalees/login').send()
+  })
+  app.get('/__jalees/status',async req=>snapshot(authorize(req)))
+  app.post<{Body:{epoch:string}}>('/__jalees/reset',{schema:body({epoch:epochSchema})},async req=>{
+    const value=authorize(req)
+    if(req.body.epoch!==value.epoch || value.state.busy || value.guided.session?.isBusy())throw new Failure(409)
+    value.epoch=nonce();value.state=makeState(value.owner);value.guided=makeGuidedState(value.epoch)
+    return snapshot(value)
+  })
+  app.post<{Body:Message}>('/__jalees/message',{schema:body({epoch:epochSchema,id:{type:'string',pattern:'^[a-zA-Z0-9_-]{1,80}$'},
+    revision:{type:'integer',minimum:0},text:{type:'string',maxLength:1000}})},async(req,reply)=>{
+    const value=authorize(req)
+    if(req.body.epoch!==value.epoch)throw new Failure(409)
+    const controller=new AbortController()
+    const cancel=()=>controller.abort(new Failure(408))
+    reply.raw.once('close',cancel)
+    const {id,revision,text}=req.body
+    try{return await handle({principal:value.owner,state:value.state,request:{id,revision,text,op:'message'},
+      signal:AbortSignal.any([controller.signal,value.abort.signal])})}
+    finally{reply.raw.off('close',cancel)}
+  })
+  registerScopedGuidedMajlis(app,req=>{
+    const value=authorize(req)
+    return {owner:value.owner,epoch:value.epoch,guided:value.guided,signal:value.abort.signal}
+  })
+  app.get('/*',async(req,reply)=>{
+    authorize(req)
+    try{
+      const pathname=decodeURIComponent(req.url.split('?')[0])
+      if(!pathname.startsWith('/') || pathname.startsWith('/__jalees') || /[\\:\x00-\x1f\x7f]/u.test(pathname) ||
+         pathname.includes('//') || pathname.split('/').some(s=>s.startsWith('.')))throw new Failure(404)
+      const directory=!pathname.endsWith('/')&&!extname(pathname)
+      const requested=pathname.endsWith('/')?pathname+'index.html':directory?pathname+'/index.html':pathname
+      if(!mime[extname(requested)])throw new Failure(404)
+      const candidate=await realpath(resolve(root,'.'+requested))
+      const rel=relative(root,candidate)
+      if(!rel || isAbsolute(rel) || rel==='..' || rel.startsWith('..'+sep) || !(await stat(candidate)).isFile())throw new Failure(404)
+      if(directory)return reply.code(308).header('location',encodeURI(pathname)+'/').send()
+      return reply.type(mime[extname(requested)]).send(createReadStream(candidate))
+    }catch{throw new Failure(404)}
+  })
+  return app
+}
+
+export async function launchStaging(env:NodeJS.ProcessEnv){
+  const config=readStagingConfig(env)
+  const dir=await mkdtemp(join(tmpdir(),'jalees-staging-'))
+  try{
+    const path=join(dir,'pilot.json')
+    await compile(fileURLToPath(new URL('../../knowledge/synthetic/pilot/',import.meta.url)),path)
+    const app=await stagingApp({config,root:fileURLToPath(new URL('../../out/',import.meta.url)),index:loadIndex(path)})
+    app.addHook('onClose',async()=>{await rm(dir,{recursive:true,force:true})})
+    try{await app.listen({host:'0.0.0.0',port:config.port})}
+    catch(error){await app.close();throw error}
+    return app
+  }catch(error){await rm(dir,{recursive:true,force:true});throw error}
+}
+
+if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href){
+  try{
+    const app=await launchStaging(process.env)
+    console.log('JALEES protected synthetic staging ready')
+    const stop=()=>{void app.close().catch(()=>{process.exitCode=1})}
+    process.once('SIGINT',stop);process.once('SIGTERM',stop)
+  }catch{console.error('Protected staging startup failed. Check dedicated configuration and static build.');process.exitCode=1}
+}

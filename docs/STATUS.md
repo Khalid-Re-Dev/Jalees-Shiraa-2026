@@ -126,3 +126,8 @@ The [checkpoint](INTEGRATION-CHECKPOINT.md) verifies the four phase boundaries a
 ## STG-01A — staging architecture and configuration
 
 2026-12-05: verified development HEAD, draft PR #3, successful Actions 47536298677 and unchanged public Static Site settings via connectors. Started isolated staging branch. See STG-01-PROTECTED-STAGING.md. Added dedicated fail-closed configuration parser and tests; not wired to a listener. Full regression and deployment pending. No service created or changed; no live provider, database or knowledge promotion.
+
+
+## STG-01B — protected runtime candidate
+
+STG-01A CI 47542055261 verify job completed successfully. Added dedicated staging runtime, scoped guided state and browser transport behind exact configured origin, plus synthetic injection tests. No deployment. STG-01B regression, export audit and browser acceptance pending; see STG-01-PROTECTED-STAGING.md.

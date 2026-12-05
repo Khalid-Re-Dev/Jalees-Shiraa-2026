@@ -4,7 +4,7 @@ import styles from './assistant-preview.module.css'
 import Link from 'next/link'
 import { mascotFor } from '@/lib/jalees/mascot-state'
 import { mentors } from '@/lib/jalees/catalog'
-import { localOrigin } from '@/lib/jalees/local-assistant'
+import { localOrigin, isStagingOrigin, qaEnabled } from '@/lib/jalees/local-assistant'
 import { Mascot } from './mascot'
 import type { guidedSession, Action } from '../../../server/ai/guided-majlis'
 
@@ -12,7 +12,7 @@ type View=ReturnType<ReturnType<typeof guidedSession>['snapshot']>
 type Status={epoch:string;current:View|null;objectives:Record<string,string>}
 const labels={rapport:'التعارف',prior:'المعرفة السابقة',observation:'الملاحظة',analysis:'التحليل',scaffold:'المساندة',inference:'الاستنتاج',feedback:'المراجعة',reflection:'التأمل'}
 async function request<T>(path:string,body?:object,signal?:AbortSignal):Promise<T>{
-  if(location.origin!==localOrigin)throw Error('Local only')
+  if(location.origin!==localOrigin && !isStagingOrigin(location.origin))throw Error('QA transport disabled')
   const r=await fetch('/__jalees/majlis'+path,{method:body?'POST':'GET',credentials:'same-origin',redirect:'error',cache:'no-store',
     signal,...(body?{headers:{'content-type':'application/json'},body:JSON.stringify(body)}:{})})
   if(!r.ok)throw Error('Request rejected')
@@ -26,13 +26,14 @@ export function GuidedQa({mentor,onMode}:{mentor?:string;onMode:(mode:'public'|'
   const controller=useRef<AbortController|null>(null)
   const [retry,setRetry]=useState<object|null>(null)
   useEffect(()=>{
-    if(location.origin!==localOrigin || new URLSearchParams(location.search).get('local')!=='1')return
+    if(!qaEnabled(location.origin,location.search))return
     const c=new AbortController()
-    void request<Status>('',undefined,c.signal).then(setStatus).catch(()=>{})
+    void request<Status>('',undefined,c.signal).then(value=>{if(!c.signal.aborted)setStatus(value)}).catch(()=>{})
     return ()=>{c.abort();controller.current?.abort()}
   },[])
   useEffect(()=>{onMode(!status?'public':status.current?'session':'setup')},[status,onMode])
   if(!status)return null
+  const staging=isStagingOrigin(location.origin)
   const current=status.current
   async function run(path:string,body:object){
     if(!status||controller.current)return
@@ -56,8 +57,9 @@ export function GuidedQa({mentor,onMode}:{mentor?:string;onMode:(mode:'public'|'
   const last=current?.transcript.at(-1)
   const expression=mascotFor(error?'provider_error':busy?'sending':last?.event??'ready')
   const field='block w-full rounded-xl border border-[var(--line)] bg-[var(--paper)] p-3 text-[var(--ink)]'
-  return <section aria-label="مجلس تدريبي محلي" className="mx-auto my-8 max-w-5xl leading-8">
-    <p className={styles.notice}>محاكاة تعليمية محلية للبالغين · النصوص والتمارين اصطناعية. استخدم أمثلة تدريبية فقط.</p>
+  return <section aria-label="مجلس تدريبي اصطناعي" className="mx-auto my-8 max-w-5xl leading-8">
+    <p className={styles.notice}>{staging?'محاكاة تعليمية محمية عبر الإنترنت':'محاكاة تعليمية محلية'} للبالغين · النصوص والتمارين اصطناعية. استخدم أمثلة تدريبية فقط.</p>
+    {staging && <form action="/__jalees/logout" method="post"><button className="secondary-button" type="submit">إنهاء الاختبار وتسجيل الخروج</button></form>}
     {!current?<div className={styles.sidebar}>
       <h2 className="text-xl font-semibold">{name?'إعداد مجلس '+name:'اختر جليسك لبدء التمرين'}</h2>
       {mentor && <><p className="my-3">{status.objectives[mentor]}</p>
@@ -66,7 +68,7 @@ export function GuidedQa({mentor,onMode}:{mentor?:string;onMode:(mode:'public'|'
         <button className="primary-button mt-4" disabled={busy} onClick={()=>run('/start',{epoch:status.epoch,mentor,level})}>ابدأ التمرين المحدد</button></>}
     </div>:<>
       <div className={styles.intro}><div><h1>مجلس {name}</h1><p>{current.objective}</p></div>
-        <Link href="/assistant/?local=1" className="secondary-button">العودة إلى المساعد المحلي</Link></div>
+        <Link href={staging?"/assistant/":"/assistant/?local=1"} className="secondary-button">العودة إلى المساعد</Link></div>
       <div className={styles.workspace}><aside className={styles.sidebar}>
         <h2 className="font-semibold">مسار المجلس</h2>
         <ol className="my-3 grid gap-1">{Object.entries(labels).map(([id,label])=><li key={id} aria-current={current.stage===id?'step':undefined}

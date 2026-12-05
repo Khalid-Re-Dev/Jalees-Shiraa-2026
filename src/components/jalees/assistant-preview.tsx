@@ -6,12 +6,12 @@ import { Mascot } from './mascot'
 import { Icon } from './icons'
 import { mascotFor } from '@/lib/jalees/mascot-state'
 import { previewFailurePrompt, previewLimit, previewMaxTurns, previewPrompts, previewReducer, previewResponse } from '@/lib/jalees/assistant-preview'
-import { allowedLocalPrompt, decodeLocalReply, decodeSession, localFollowup, localOrigin, localPrompts, localRequest } from '@/lib/jalees/local-assistant'
+import { allowedLocalPrompt, decodeLocalReply, decodeSession, localFollowup, qaEnabled, localPrompts, localRequest } from '@/lib/jalees/local-assistant'
 import type { LocalSession } from '@/lib/jalees/local-assistant'
 import styles from './assistant-preview.module.css'
 
 const subscribe = () => () => {}
-const localSnapshot = () => window.location.origin===localOrigin && new URLSearchParams(window.location.search).get('local')==='1'
+const localSnapshot = () => qaEnabled(window.location.origin,window.location.search)
 const serverSnapshot = () => false
 
 export function AssistantPreview() {
@@ -39,9 +39,10 @@ export function AssistantPreview() {
   const needsReset = local && !!localSession && localSession.revision!==0
   const unresolved = local && (last?.status==='failed' || last?.status==='cancelled')
   const blocked = local && (!localSession || localError || resetting || needsReset || unresolved)
-  const dynamicMock=localSession?.mode==='dynamic-mock'
+  const staging=localSession?.mode==='staging-mock'
+  const dynamicMock=localSession?.mode==='dynamic-mock'||staging
   const restricted=local && !dynamicMock
-  const localLabel=dynamicMock?'محاكاة محلية ديناميكية':localSession?.mode==='groq'?'اختبار حي · Groq':'اختبار محلي · مزود محاكى'
+  const localLabel=staging?'محاكاة محمية عبر الإنترنت':dynamicMock?'محاكاة محلية ديناميكية':localSession?.mode==='groq'?'اختبار حي · Groq':'اختبار محلي · مزود محاكى'
   const expression = mascotFor(pending ? 'sending' : last?.status === 'failed' ? 'provider_error' :
     last?.status === 'accepted' && last.reply?.kind === 'explanation' ? 'accepted' :
     last?.reply?.kind==='clarification'?'clarification':'ready')
@@ -98,12 +99,13 @@ export function AssistantPreview() {
           <h1>مساعد جليس</h1>
           <p>رفيقك في اللغة العربية والأدب.</p>
         </div>
-        <Link href={dynamicMock?"/majlis/?local=1":"/majlis"} prefetch={false} className="secondary-button">
+        <Link href={dynamicMock&&!staging?"/majlis/?local=1":"/majlis/"} prefetch={false} className="secondary-button">
           <Icon name="book" /> اختر جليسك
         </Link>
       </div>
-      <p className={styles.notice}><Icon name="shield" /> {local ? (localSession ? localLabel+(dynamicMock?' — اكتب سؤالًا اصطناعيًا من إنشائك. الإجابات محاكاة للاختبار.':' — تجربة بأسئلة اصطناعية محددة فقط.')+' للبالغين فقط. لا تدخل بيانات شخصية أو بيانات طلاب.' : 'جارٍ التحقق من جلسة الاختبار المحلية…') : 'معاينة محلية ببيانات اصطناعية وردود معدّة للاختبار. لا يوجد اتصال حي بالنموذج، ولا تُحفظ رسائلك أو تُرسل إلى خادم.'}</p>
-      {local && localError && <p role="alert" className={styles.notice}>تعذّر الوصول إلى جلسة الاختبار. أعد تحميل الصفحة أو أعد تشغيل الخادم المحلي عند انتهاء الجلسة.</p>}
+      <p className={styles.notice}><Icon name="shield" /> {local ? (localSession ? localLabel+(dynamicMock?' — اكتب سؤالًا اصطناعيًا من إنشائك. الإجابات محاكاة للاختبار.':' — تجربة بأسئلة اصطناعية محددة فقط.')+' للبالغين فقط. لا تدخل بيانات شخصية أو بيانات طلاب.' : 'جارٍ التحقق من جلسة الاختبار…') : 'معاينة محلية ببيانات اصطناعية وردود معدّة للاختبار. لا يوجد اتصال حي بالنموذج، ولا تُحفظ رسائلك أو تُرسل إلى خادم.'}</p>
+      {local && localError && <p role="alert" className={styles.notice}>تعذّر الوصول إلى جلسة الاختبار. أعد تحميل الصفحة، وسجّل الدخول مجددًا إذا انتهت صلاحية جلسة الاختبار عبر الإنترنت.</p>}
+      {staging && <form action="/__jalees/logout" method="post"><button className="secondary-button" type="submit">إنهاء الاختبار وتسجيل الخروج</button></form>}
       {needsReset && <p className={styles.notice}>توجد جلسة سابقة على الخادم. ابدأ محادثة جديدة قبل إرسال الأسئلة.</p>}
       <div className={styles.workspace}>
         <aside className={styles.sidebar} aria-label="خيارات المعاينة">

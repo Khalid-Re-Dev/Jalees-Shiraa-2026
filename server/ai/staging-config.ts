@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 
-/** STG-01A only: validates dedicated staging settings; does not start a server. */
+/** Dedicated staging startup settings, validated before opening a listener. */
 export function readStagingConfig(env: NodeJS.ProcessEnv) {
   const invalid = () => { throw new Error('Invalid protected staging configuration') }
   if (env.JALEES_DEPLOYMENT_MODE !== 'staging' ||
@@ -14,6 +14,7 @@ export function readStagingConfig(env: NodeJS.ProcessEnv) {
   if (!/^https:\/\/[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.onrender\.com$/.test(origin) ||
       origin === 'https://jalees-shiraa-2026.onrender.com' ||
       origin === 'https://jalees-shiraa-2026-preview.onrender.com' ||
+      env.NEXT_PUBLIC_JALEES_STAGING_ORIGIN !== origin ||
       (env.RENDER_EXTERNAL_URL !== undefined && env.RENDER_EXTERNAL_URL !== origin)) return invalid()
 
   const rawPort = env.PORT ?? ''

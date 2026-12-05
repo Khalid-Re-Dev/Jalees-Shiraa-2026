@@ -32,3 +32,11 @@ D. Deployment: only after B/C success and approval of service plan/access mechan
 
 ## Current limitations
 Connector supports file/commit writes and CI inspection; local container cannot resolve github.com and has Node 22.16.0, no pnpm. Full pinned runtime checks not run in this turn; CI and local supported runtime needed. No pixel-perfect Majlis reference comparison attempted; UI polish deferred. Design choices in this doc are proposed engineering decisions, not authorization for a paid or public rollout.
+
+
+## STG-01B candidate — protected runtime and browser integration (verification pending)
+- Dedicated staging.ts entry point, built-in mock pipeline, synthetic-only compile, 8 active sessions, 2h absolute expiry, random bearer cookie stored as a digest, per-session general and guided state, explicit POST logout, login/global/session limits. Local gateway entry point and provider guards are unchanged; guided-routes now accepts server-resolved scoped state, with original local wrapper retained.
+- Browser activation uses exact public build-time NEXT_PUBLIC_JALEES_STAGING_ORIGIN equal to JALEES_STAGING_ORIGIN. This is not a secret; the server authenticates every protected request. Existing public and old preview domains remain excluded. On staging, assistant and Majlis automatically use the authorized transport; local query convention remains.
+- Build and runtime both require the same public origin setting. Login form requires adult/synthetic acknowledgement; never pass real data. Native form submits only to same-origin POST. Health is intentionally public with constant response and no application state.
+- Start command pnpm ai:staging is now a candidate. No Render service created, no live provider, no data promotion. The startup config is a deployment gate, not proof that the actual Render build includes the matching public origin. Verify actual build/browser after provisioning.
+- Added injection tests for access, cookies, static assets, foreign host/origin, general/guided isolation, reset, replay, logout, expiration and caps. New CI and full export audit, browser, cancellation/concurrency and real HTTPS acceptance remain pending. Application-wide login rate is a small operator-only limit, not distributed abuse prevention. No production authentication or security certification.

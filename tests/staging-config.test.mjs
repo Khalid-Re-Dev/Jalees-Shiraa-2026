@@ -9,7 +9,7 @@ const origin = 'https://jalees-example-staging.onrender.com'
 const base = {
   JALEES_DEPLOYMENT_MODE: 'staging', AI_PROVIDER: 'mock', AI_LIVE: 'false',
   AI_ADULT_SYNTHETIC_TEST: 'true', JALEES_STAGING_ORIGIN: origin,
-  RENDER_EXTERNAL_URL: origin, PORT: '10000',
+  RENDER_EXTERNAL_URL: origin, NEXT_PUBLIC_JALEES_STAGING_ORIGIN: origin, PORT: '10000',
   JALEES_STAGING_ACCESS_SECRET: secret, NODE_ENV: 'production',
 }
 test('staging config accepts only explicit dedicated mock settings; does not return the secret', () => {
@@ -21,7 +21,7 @@ test('staging config accepts only explicit dedicated mock settings; does not ret
 })
 test('staging config fails closed on missing settings, live/provider and local/internal modes', () => {
   for (const key of ['JALEES_DEPLOYMENT_MODE', 'AI_PROVIDER', 'AI_LIVE', 'AI_ADULT_SYNTHETIC_TEST',
-    'JALEES_STAGING_ORIGIN', 'PORT', 'JALEES_STAGING_ACCESS_SECRET']) {
+    'JALEES_STAGING_ORIGIN', 'NEXT_PUBLIC_JALEES_STAGING_ORIGIN', 'PORT', 'JALEES_STAGING_ACCESS_SECRET']) {
     assert.throws(() => readStagingConfig({...base, [key]: undefined}), /^Error: Invalid protected staging configuration$/)
   }
   for (const override of [
@@ -39,6 +39,7 @@ test('staging config rejects invalid origins, ports and secrets without echoing 
     assert.throws(() => readStagingConfig({...base, JALEES_STAGING_ORIGIN:bad, RENDER_EXTERNAL_URL:bad}), /Invalid protected staging configuration/)
   }
   assert.throws(() => readStagingConfig({...base, RENDER_EXTERNAL_URL:'https://other.onrender.com'}), /Invalid protected staging configuration/)
+  assert.throws(() => readStagingConfig({...base, NEXT_PUBLIC_JALEES_STAGING_ORIGIN:'https://other.onrender.com'}), /Invalid protected staging configuration/)
   for (const PORT of ['0','65536','1e4','010000','-1','18012','18013','19099']) {
     assert.throws(() => readStagingConfig({...base, PORT}), /Invalid protected staging configuration/)
   }
