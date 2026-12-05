@@ -15,15 +15,19 @@ const hash = (text:string) => createHash('sha256').update(text).digest()
 type Options = { index: ReturnType<typeof loadIndex>; token:string; provider:Provider; lesson:string; mentor:string;
   perMinute?:number; metrics?: (sample:Record<string,number|string|boolean|null>)=>void }
 
+export function createInternalPipeline(options: Pick<Options,'index'|'provider'|'perMinute'|'metrics'>) {
+  return createPipeline({...options, policy:({principal}) => ({allow:principal === 'internal-tester'}),
+    inputBudget:16384,inputTokens:4096,outputBudget:512,outputBytes:4096,
+    countTokens:text => Buffer.byteLength(text,'utf8')})
+}
+
 export function internalApp(options: Options) {
   if (!/^[\x21-\x7e]{32,256}$/.test(options.token)) throw Error('Internal bearer must contain 32–256 printable characters')
   const expected = hash(options.token)
   const app = Fastify({logger:false,bodyLimit:16384,requestTimeout:6000,connectionTimeout:8000,
     ajv:{customOptions:{removeAdditional:false,coerceTypes:false}}})
   const principal = 'internal-tester'
-  const handle = createPipeline({...options, policy:({principal:caller}) => ({allow:caller === principal}),
-    inputBudget:16384,inputTokens:4096,outputBudget:512,outputBytes:4096,
-    countTokens:text => Buffer.byteLength(text,'utf8')})
+  const handle = createInternalPipeline(options)
   app.addHook('onRequest',async (req,reply) => {
     reply.header('cache-control','private, no-store')
     const token = /^Bearer ([!-~]{32,256})$/.exec(req.headers.authorization ?? '')?.[1]
@@ -38,7 +42,7 @@ export function internalApp(options: Options) {
   })
   for (const mode of ['general','majlis'] as const) {
     const state = session(principal,options.lesson,0,{mode,domain:'literature',mentor:mode === 'majlis' ? options.mentor : ''})
-    const kinds = ['status','insufficient_knowledge',...(mode === 'general' ? ['explanation'] : ['hint','feedback','question','guidance'])]
+    const kinds = ['status','insufficient_knowledge',...(mode === 'general' ? ['explanation','clarification'] : ['hint','feedback','question','guidance'])]
     const response = {type:'object',required:['kind','text','stage','revision'],additionalProperties:false,
       properties:{kind:{type:'string',enum:kinds},text:{type:'string'},stage:{type:'integer'},revision:{type:'integer'},
         hintLevel:{type:'integer'},source:{type:'string'},quote:{type:'string'}}}
@@ -64,7 +68,7 @@ export function fromEnvironment(env:NodeJS.ProcessEnv, metrics?:Options['metrics
     attempted += Number(sample.generationTurns)
     failed += Number(sample.failedGenerationTurns)
     const completeUsage = Number(sample.calls) > 0 && sample.calls === sample.usageReports
-    const event = {outcome:sample.outcome, completionsAttempted:sample.calls, completionsReturned:sample.completionsReturned, providerWaitMs:sample.provider,
+    const event = {outcome:sample.outcome, validationReason:sample.validationReason, completionsAttempted:sample.calls, completionsReturned:sample.completionsReturned, providerWaitMs:sample.provider,
       pipelineMs:sample.total, estimatedInput:sample.inputTokenEstimate, estimatedVisibleOutput:sample.outputTokenEstimate,
       reportedInput:sample.usageReports ? sample.billedInput : null, reportedOutput:sample.usageReports ? sample.billedOutput : null,
       usageReports:sample.usageReports, completeUsage, generationTurns:attempted, failedGenerationTurns:failed,

@@ -64,3 +64,41 @@ Local checks on Node 24.22.3 passed strict type checking, lint, 33 tests, both s
 The internal Groq adapter selects qwen/qwen3.8-27b with JSON object output, hidden reasoning, reasoning effort none, temperature 0.2 by default and a 512-token ceiling. The mock remains the default. Live startup requires explicit adult synthetic-test access and synthetic-only indexed knowledge. The local smoke command uses an existing environment credential, fixed synthetic material and an ephemeral loopback server.
 
 PASS locally: typecheck, lint, 39 tests, loopback smoke with mock transport, both synthetic benchmarks, production build and static export checks. See AI-EVALUATION.md for measured latency, failures and the separate operator-reported direct request. NOT RUN: live application smoke, provider token calibration and educational quality review. Render and main are outside this release.
+
+## UX-02 assistant preview
+
+Added isolated /assistant route, synthetic local transport, reducer tests, responsive layout and event-driven mascot integration. No live credentials, storage, public API, policy activation, landing changes or deployment. See UX-02-ASSISTANT.md for review gates. CI and browser verification are separate from implementation.
+
+## AI-03A — Internal policy runtime
+
+Introduced a bounded versioned policy subset for internal synthetic generation, selected per mode and mentor. Retained current scopes, existing output checks and two-call budget. Added offline regression tests and draft compiler gate. Full policy draft and real knowledge remain unapproved. CI and fresh live verification pending; see AI-03-RUNTIME-POLICY.md.
+
+## AI-03B — synthetic domain routing
+
+Added a bounded server-side general domain router, seven authored synthetic QA excerpts and routing tests. Majlis remains fixed to its existing authorized scope. Real sources and wider safety classification remain pending; no public deployment or UI change. See AI-03B-CONTEXT.md.
+
+AI-03B initial CI failed on attached Arabic preposition retrieval. Corrected lexical normalization, bumped the internal prompt policy version and added a fixed seven-case live smoke harness plus offline regression tests. Fresh CI and live evaluation are required before approval.
+
+AI-03B live pilot on ee3bc03: user reported 54/54 offline checks and 4/7 live validated replies. Three 502 responses after one model call require diagnosis. Added bounded rejection metrics and explicit format instructions without relaxing checks. Re-run CI and live suite before UX-03 approval.
+
+AI-03C initial CI on 0d7eddf failed typecheck due to structural narrowing of SyntaxError before Failure in diagnostic selection. Reordered the classification; unchanged validation, provider bounds and HTTP response contract. Fresh CI and local live suite required.
+
+## UX-03 — local assistant transport
+
+User reported 57/57 tests and 7/7 validated live synthetic domains on e415d50. Added a separate loopback-only local host with restricted synthetic prompt allowlist, per-launch browser access, shared ARVP pipeline and UI transport. Static preview remains offline, no public credentials or deployment. Fresh CI and actual local browser/live checks pending.
+
+UX-03 initial CI failed strict TypeScript on the unknown error type in the local gateway. Added explicit statusCode narrowing without exposing raw errors; new CI and browser verification required.
+
+## AI-04A — knowledge curation foundation
+
+Added candidate source registry (8), ten unapproved topic cards, review manifest, digest-bound offline curation validation and four regression tests. No actual approved corpus or live activation. Browser checklist completed by user on UX-03; new CI pending. See AI-04-KNOWLEDGE-CURATION.md.
+
+## AI-04B — authored pilot drafts
+
+Baseline 6e81767 CI passed; user reported 65/65 and successful knowledge audit. Replaced ten cards and added fourteen educational drafts (21 general and three mentor exercises), reference-review notes and 24 separate proposed evaluation rubrics. No approved content or live corpus activation; no runtime/UI changes. Fresh CI pending. See AI-04B-CONTENT-DRAFTS.md.
+
+## AI-04C — offline draft retrieval baseline
+
+AI-04B passed 66 tests and CI. Added shared retrieval math with a separate in-memory editorial search, 21 paraphrase challenges, five controls, 15 mentor isolation checks and an offline report. No approval flags, live host or corpus changed. New CI pending. Human review, attribution/rights and independent held-out evaluation remain open.
+
+Measured 2a7ebe2 CI baseline: 28/42 general routing, 24/42 top-1, 26/42 expected-entry inclusion; correct-domain oracle 36/42 top-1 and 39/42 inclusion. Five controls and 15 isolation checks passed, no scope/budget violations. Added lexical cue families and regression test; remeasure before acceptance.
