@@ -1,3 +1,4 @@
+import { allowedLocalPrompt } from '../../src/lib/jalees/local-assistant.ts'
 import Fastify from 'fastify'
 import { createHash, timingSafeEqual } from 'node:crypto'
 import { pathToFileURL } from 'node:url'
@@ -12,7 +13,7 @@ const requestSchema = {
     revision:{type:'integer',minimum:0},text:{type:'string',maxLength:4096}}
 }
 const hash = (text:string) => createHash('sha256').update(text).digest()
-type Options = { index: ReturnType<typeof loadIndex>; token:string; provider:Provider; lesson:string; mentor:string; exerciseId?:string;
+type Options = { index: ReturnType<typeof loadIndex>; token:string; provider:Provider; lesson:string; mentor:string; exerciseId?:string; fixedPrompts?:boolean;
   perMinute?:number; metrics?: (sample:Record<string,number|string|boolean|null>)=>void }
 
 export function createInternalPipeline(options: Pick<Options,'index'|'provider'|'perMinute'|'metrics'>) {
@@ -47,6 +48,7 @@ export function internalApp(options: Options) {
       properties:{kind:{type:'string',enum:kinds},text:{type:'string'},stage:{type:'integer'},revision:{type:'integer'},
         hintLevel:{type:'integer'},source:{type:'string'},quote:{type:'string'}}}
     app.post<{Body:Turn}>('/internal/ai/'+mode,{schema:{body:requestSchema,response:{200:response}}},async(req,reply) => {
+      if(options.fixedPrompts && req.body.op==='message' && !allowedLocalPrompt(req.body.text)) throw new Failure(403)
       const controller = new AbortController()
       const cancel = () => controller.abort(new Failure(408))
       reply.raw.once('close',cancel)
@@ -76,7 +78,7 @@ export function fromEnvironment(env:NodeJS.ProcessEnv, metrics?:Options['metrics
     if (metrics) metrics(event)
     else console.info(JSON.stringify(event))
   }
-  const app = internalApp({index,metrics:report,provider:configuredProvider(env),token:env.AI_INTERNAL_TOKEN,
+  const app = internalApp({index,fixedPrompts:true,metrics:report,provider:configuredProvider(env),token:env.AI_INTERNAL_TOKEN,
     lesson:env.AI_LESSON ?? 'sample',mentor:env.AI_MENTOR ?? 'al-jurjani'})
   app.addHook('onResponse',async (_request,reply) => {
     const event = {httpMs:reply.elapsedTime,status:reply.statusCode}

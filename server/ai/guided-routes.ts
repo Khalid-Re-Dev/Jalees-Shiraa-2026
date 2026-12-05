@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import type { FastifyInstance, FastifyRequest } from 'fastify'
 import { guidedSession, exercises } from './guided-majlis.ts'
 import type { Mentor, Input } from './guided-majlis.ts'
@@ -5,14 +6,15 @@ import { Failure } from './pipeline.ts'
 
 export function registerGuidedMajlis(app:FastifyInstance,authorize:(req:FastifyRequest)=>void,owner:string,epoch:()=>string){
   let session:ReturnType<typeof guidedSession>|undefined
-  let generation=epoch()
+  let parentEpoch=epoch()
+  let generation=randomUUID()
   const prefix='/__jalees/majlis'
   const token={type:'string',minLength:1,maxLength:80}
   const revision={type:'integer',minimum:0}
   const body=(properties:Record<string,unknown>)=>({body:{type:'object',properties,required:Object.keys(properties),additionalProperties:false}})
   function check(req:FastifyRequest,expected?:string){
     authorize(req)
-    if(generation!==epoch()){session=undefined;generation=epoch()}
+    if(parentEpoch!==epoch()){session=undefined;parentEpoch=epoch();generation=randomUUID()}
     if(expected!==undefined && expected!==generation)throw new Failure(409)
   }
   app.get(prefix,async req=>{check(req);return {epoch:generation,objectives:Object.fromEntries(Object.entries(exercises).map(([mentor,e])=>[mentor,e.objective])),current:session?.snapshot()??null}})
@@ -36,6 +38,7 @@ export function registerGuidedMajlis(app:FastifyInstance,authorize:(req:FastifyR
     const current=session?.snapshot()
     if(session?.isBusy() || !current || current.session!==req.body.session || current.revision!==req.body.revision)throw new Failure(409)
     session=undefined
+    generation=randomUUID()
     return {epoch:generation,current:null}
   })
 }

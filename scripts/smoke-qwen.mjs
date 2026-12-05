@@ -1,3 +1,4 @@
+import { localPrompts } from '../src/lib/jalees/local-assistant.ts'
 import { randomBytes } from 'node:crypto'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -17,7 +18,7 @@ export async function smoke(env) {
   try {
     const path = join(dir,'fixture.json')
     await compile(fileURLToPath(new URL('../tests/ai-fixtures/',import.meta.url)),path)
-    const message = 'ما الذي توحي به حركة النهر في هذا المشهد؟'
+    const message = localPrompts[0]
     const expected = loadIndex(path).search(message,'sample',0,1400,{mode:'general',domain:'literature',mentor:''}).chunks
     const token = randomBytes(32).toString('hex')
     const metrics = []

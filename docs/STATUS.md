@@ -118,3 +118,7 @@ A loopback-only synthetic Majlis now has eight named educational stages with opt
 ## AI-05B — local integration checkpoint
 
 The local Majlis now integrates mentor and level selection, guided evidence-based conversation, a session transcript, reflection and an event-based summary. The pedagogical development diagnostic improved from 28/36 to 35/36. All 80 tests, strict typecheck, lint, audit, retrieval evaluation, two loopback benchmarks and production build passed on Node 24.22.3. Browser checks completed all three mentor sessions at two widths. All 24 real entries remain drafts. See the [integration report](AI-05B-INTEGRATED-EXPERIENCE.md) for limitations, release gates and the proposed commit plan.
+
+## Integrated engineering baseline — pending operator review
+
+The [checkpoint](INTEGRATION-CHECKPOINT.md) verifies the four phase boundaries and adds two integration corrections: fixed synthetic message enforcement in the environment-launched internal gateway and epoch rotation on guided reset. All 81 tests, quality checks and production build passed locally. The static export remains public-facing; the dynamic assistant and educational Majlis remain private QA modes. The [AI-06 identity and persistence proposal](AI-06-PERSISTENCE-PLAN.md) awaits approval. Scientific review and production release remain pending.

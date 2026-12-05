@@ -40,7 +40,10 @@ export function GuidedQa({mentor,onMode}:{mentor?:string;onMode:(mode:'public'|'
     setBusy(true);setError('')
     if(path==='/turn')setRetry(body)
     try{
-      if(path==='/reset'){await request(path,body,c.signal);setStatus({...status,current:null})}
+      if(path==='/reset'){
+        const reset=await request<Pick<Status,'epoch'|'current'>>(path,body,c.signal)
+        setStatus({...status,...reset})
+      }
       else setStatus({...status,current:await request<View>(path,body,c.signal)})
       setRetry(null);setText('');setQuote('')
     }catch{setError('تعذّر تأكيد الطلب. أعد المحاولة أو حدّث حالة المجلس.')}
