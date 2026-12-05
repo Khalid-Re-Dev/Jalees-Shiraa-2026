@@ -38,7 +38,7 @@ export function internalApp(options: Options) {
   })
   for (const mode of ['general','majlis'] as const) {
     const state = session(principal,options.lesson,0,{mode,domain:'literature',mentor:mode === 'majlis' ? options.mentor : ''})
-    const kinds = ['status','insufficient_knowledge',...(mode === 'general' ? ['explanation'] : ['hint','feedback','question','guidance'])]
+    const kinds = ['status','insufficient_knowledge',...(mode === 'general' ? ['explanation','clarification'] : ['hint','feedback','question','guidance'])]
     const response = {type:'object',required:['kind','text','stage','revision'],additionalProperties:false,
       properties:{kind:{type:'string',enum:kinds},text:{type:'string'},stage:{type:'integer'},revision:{type:'integer'},
         hintLevel:{type:'integer'},source:{type:'string'},quote:{type:'string'}}}

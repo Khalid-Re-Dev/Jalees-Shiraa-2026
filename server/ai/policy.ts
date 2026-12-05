@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import type { Scope } from './retrieval.ts'
+import { isDomain } from './context.ts'
 
 const mentorIds = ['al-jurjani','al-jahiz','ibn-tabataba'] as const
 type MentorId = typeof mentorIds[number]
@@ -30,7 +31,7 @@ export function parsePolicy(raw: string) {
 export const internalPolicy = parsePolicy(readFileSync(new URL('./policies/internal/v1/policy.json',import.meta.url),'utf8'))
 
 export function policyInstruction(scope: Scope, kind: Kind) {
-  if (scope.domain !== internalPolicy.limits.scope) throw Error('Unsupported internal scope')
+  if (!isDomain(scope.domain) || (scope.mode === 'majlis' && scope.domain !== internalPolicy.limits.scope)) throw Error('Unsupported internal scope')
   if (scope.mode === 'general' && kind === 'explanation' && scope.mentor === '')
     return internalPolicy.shared+'\n'+internalPolicy.general
   if (scope.mode === 'majlis' && kind !== 'explanation' && mentorIds.some(id=>id===scope.mentor))

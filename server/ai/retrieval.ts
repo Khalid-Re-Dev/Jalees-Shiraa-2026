@@ -19,6 +19,7 @@ function validMetadata(chunk: Chunk) {
     Object.keys(m).sort().join() === 'domain,mentors,modes,provenance,reviewer,rights,synthetic,version' &&
     [m.provenance,m.reviewer,m.version,m.rights,m.domain].every(v => typeof v === 'string' && v.trim() && v.length <= 512) &&
     typeof m.synthetic === 'boolean' && tags(m.mentors) && tags(m.modes) && m.modes.length > 0 &&
+    new Set(m.modes).size === m.modes.length && new Set(m.mentors).size === m.mentors.length &&
     m.modes.every(v => v === 'general' || v === 'majlis') && (!m.modes.includes('majlis') || m.mentors.length > 0)
 }
 

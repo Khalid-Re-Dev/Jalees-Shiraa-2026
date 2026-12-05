@@ -72,3 +72,7 @@ Added isolated /assistant route, synthetic local transport, reducer tests, respo
 ## AI-03A — Internal policy runtime
 
 Introduced a bounded versioned policy subset for internal synthetic generation, selected per mode and mentor. Retained current scopes, existing output checks and two-call budget. Added offline regression tests and draft compiler gate. Full policy draft and real knowledge remain unapproved. CI and fresh live verification pending; see AI-03-RUNTIME-POLICY.md.
+
+## AI-03B — synthetic domain routing
+
+Added a bounded server-side general domain router, seven authored synthetic QA excerpts and routing tests. Majlis remains fixed to its existing authorized scope. Real sources and wider safety classification remain pending; no public deployment or UI change. See AI-03B-CONTEXT.md.
