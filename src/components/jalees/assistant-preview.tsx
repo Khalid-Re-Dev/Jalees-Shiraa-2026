@@ -162,8 +162,8 @@ export function AssistantPreview() {
                       </details>}
                     </>}
                     {(turn.status === 'failed' || turn.status === 'cancelled') && <>
-                      <p>{turn.status === 'failed' ? 'تعذّر إكمال الطلب. يمكنك إعادة المحاولة.' : 'أوقفت الطلب قبل اكتماله.'}</p>
-                      {turn.id === last?.id && <button type="button" className="secondary-button" onClick={() => dispatch({ type: 'retry' })}>إعادة المحاولة</button>}
+                      <p>{turn.status === 'failed' ? 'تعذّر إكمال الطلب. يمكنك إعادة المحاولة.' : (local?'أوقفت انتظار الرد. يمكنك إعادة المحاولة أو بدء محادثة جديدة.':'أوقفت الطلب قبل اكتماله.')}</p>
+                      {turn.id === last?.id && <button type="button" className="secondary-button" disabled={local && (resetting || localError || !localSession || needsReset)} onClick={() => dispatch({ type: 'retry' })}>إعادة المحاولة</button>}
                     </>}
                   </div>
                 </div>
