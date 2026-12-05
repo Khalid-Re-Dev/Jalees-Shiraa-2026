@@ -103,7 +103,7 @@ async function main(){
 try{await main()}catch(e){
   // Print only fixed phase and allowlisted error codes, never arbitrary errors or result bodies.
   const safeCode=['CHECKPOINT_DB_AUTH','CHECKPOINT_DB_TLS','CHECKPOINT_DB_TIMEOUT','CHECKPOINT_DB_ROLE','CHECKPOINT_DB_OTHER'].includes(e?.message)?e.message:''
-  const status=[403,409,429,503].includes(e?.status)?' STATUS='+e.status:''
+  const status=[400,403,409,429,503].includes(e?.status)?' STATUS='+e.status:''
   console.error('LIVE_CHECKPOINT_SMOKE_FAILED PHASE='+phase+(safeCode?' CODE='+safeCode:'')+status)
   process.exitCode=1
 }

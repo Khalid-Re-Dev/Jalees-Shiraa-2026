@@ -31,6 +31,13 @@ export function readCheckpointConfig(env:NodeJS.ProcessEnv,identityOrigin?:strin
   }catch{return fail()}
 }
 
+/** The repository supplies JSON text, not a JS object. Bind it as text so the
+ * driver cannot serialize the already-encoded document as a JSON string.
+ * PostgreSQL performs the single JSON parse. No user-controlled SQL. */
+export function executeCheckpointCommand(tx:postgres.TransactionSql,owner:string,session:string,expiry:string,command:string){
+  return tx<{result:unknown}[]>`select jalees_private.runtime_checkpoint(${owner}::uuid,${session}::uuid,${expiry}::timestamptz,${command}::text::jsonb) as result`
+}
+
 /** Session pooler (IPv4), certificate and hostname verification, bounded connections.
  * The only application query is a fixed parameterized private function call. */
 export async function connectCheckpointRepository(config:Config){
@@ -62,7 +69,7 @@ export async function connectCheckpointRepository(config:Config){
       return sql.begin(async tx=>{
         await tx`set local statement_timeout = '5s'`
         await tx`set local lock_timeout = '3s'`
-        const rows=await tx<{result:unknown}[]>`select jalees_private.runtime_checkpoint(${owner}::uuid,${session}::uuid,${expiry}::timestamptz,${command}::jsonb) as result`
+        const rows=await executeCheckpointCommand(tx,owner,session,expiry,command)
         return {rows}
       })
     },config.key)
