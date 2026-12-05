@@ -96,3 +96,7 @@ Added candidate source registry (8), ten unapproved topic cards, review manifest
 ## AI-04B — authored pilot drafts
 
 Baseline 6e81767 CI passed; user reported 65/65 and successful knowledge audit. Replaced ten cards and added fourteen educational drafts (21 general and three mentor exercises), reference-review notes and 24 separate proposed evaluation rubrics. No approved content or live corpus activation; no runtime/UI changes. Fresh CI pending. See AI-04B-CONTENT-DRAFTS.md.
+
+## AI-04C — offline draft retrieval baseline
+
+AI-04B passed 66 tests and CI. Added shared retrieval math with a separate in-memory editorial search, 21 paraphrase challenges, five controls, 15 mentor isolation checks and an offline report. No approval flags, live host or corpus changed. New CI pending. Human review, attribution/rights and independent held-out evaluation remain open.

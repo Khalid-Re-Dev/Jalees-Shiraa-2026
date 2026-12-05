@@ -23,7 +23,9 @@ function validMetadata(chunk: Chunk) {
     m.modes.every(v => v === 'general' || v === 'majlis') && (!m.modes.includes('majlis') || m.mentors.length > 0)
 }
 
-function eligible(chunk: Chunk, lesson: string, stage: number, scope?: Scope) {
+type SearchChunk = Pick<Chunk,'id'|'text'|'lesson'|'stage'> & {metadata?: Pick<Metadata,'domain'|'modes'|'mentors'>}
+
+function eligible(chunk: SearchChunk, lesson: string, stage: number, scope?: Scope) {
   if (!scope) return chunk.lesson === lesson && chunk.stage === stage
   const m = chunk.metadata
   return m?.domain === scope.domain && m.modes.includes(scope.mode) &&
@@ -40,23 +42,29 @@ export function terms(text: string) {
   return (normalized.match(/[\p{L}\p{N}]+/gu) ?? []).map(t => t.replace(/^(?:[وف]?[بك]?ال|[وف]?لل)(?=[\u0621-\u064a]{3,}$)/u, ''))
     .filter(t => t.length > 1 && !stop.has(t))
 }
-export function build(chunks: Chunk[]) {
-  const ids = new Set()
+function collectPostings(chunks: readonly Evidence[]) {
   const postings: Record<string, [number, number][]> = Object.create(null)
   const lengths = []
   for (const [i, chunk] of chunks.entries()) {
+    const tokens = terms(chunk.text)
+    lengths.push(tokens.length)
+    const counts = new Map<string,number>()
+    for (const t of tokens) counts.set(t, (counts.get(t) ?? 0) + 1)
+    for (const [t, n] of counts) (postings[t] ??= []).push([i, n])
+  }
+  return {lengths,postings}
+}
+export function build(chunks: Chunk[]) {
+  const ids = new Set()
+  for (const chunk of chunks) {
     const { id, lesson, stage, approved, text } = chunk
     if (!validMetadata(chunk) ||
       ![id, lesson].every(x => typeof x === 'string' && /^[a-z0-9-]{1,64}$/.test(x)) ||
       ids.has(id) || approved !== true || !Number.isInteger(stage) || stage < 0 || stage > 3 ||
       typeof text !== 'string' || !text.trim() || cost(text) > 8192) throw Error('Invalid reviewed chunk')
     ids.add(id)
-    const tokens = terms(text)
-    lengths.push(tokens.length)
-    const counts = new Map()
-    for (const t of tokens) counts.set(t, (counts.get(t) ?? 0) + 1)
-    for (const [t, n] of counts) (postings[t] ??= []).push([i, n])
   }
+  const {lengths,postings}=collectPostings(chunks)
   const data = { schema: 1, chunks, lengths, postings }
   return { ...data, version: digest(data) }
 }
@@ -64,11 +72,18 @@ export function loadIndex(path: string, capacity = 128) {
   const data = JSON.parse(readFileSync(path, 'utf8'))
   const expected = build(data.chunks)
   if (JSON.stringify(expected) !== JSON.stringify(data)) throw Error('Index integrity failure')
-  if (!Number.isSafeInteger(capacity) || capacity < 1) throw Error('Invalid cache capacity')
   const { chunks, lengths, postings, version } = expected
+  return {version,syntheticOnly:chunks.length > 0 && chunks.every(chunk => chunk.metadata?.synthetic === true),
+    search: makeSearch(chunks,lengths,postings,version,capacity)}
+}
+
+// Shared retrieval math. The review interface returns only a search function,
+// never an approved runtime index, syntheticOnly flag, or serialized artifact.
+function makeSearch(chunks: readonly SearchChunk[], lengths: number[], postings: Record<string,[number,number][]>, version:string, capacity:number) {
+  if (!Number.isSafeInteger(capacity) || capacity < 1) throw Error('Invalid cache capacity')
   const avg = lengths.reduce((a,b) => a+b, 0) / chunks.length || 1
   const cache = new Map<string, Evidence[]>()
-  return { version, syntheticOnly:chunks.length > 0 && chunks.every(chunk => chunk.metadata?.synthetic === true), search(query: string, lesson: string, stage: number, budget: number, scope?: Scope) {
+  return function search(query: string, lesson: string, stage: number, budget: number, scope?: Scope) {
     const tokens = [...new Set(terms(query))]
     const key = digest([version, tokens, lesson, stage, budget, scope])
     const cached = cache.get(key)
@@ -103,5 +118,12 @@ export function loadIndex(path: string, capacity = 128) {
     cache.set(key, selected)
     if (cache.size > capacity) cache.delete(cache.keys().next().value!)
     return { chunks: structuredClone(selected), hit: false }
-  } }
+  }
+}
+
+/** Offline editorial evaluation only. The runtime loader still requires approved chunks. */
+export function createReviewSearch(input:readonly SearchChunk[]) {
+  const chunks=structuredClone(input)
+  const {lengths,postings}=collectPostings(chunks)
+  return makeSearch(chunks,lengths,postings,digest(chunks),128)
 }

@@ -15,6 +15,7 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm lint
       - run: pnpm test
+      - run: pnpm knowledge:evaluate
       - run: node scripts/bench-arvp.mjs
       - run: node scripts/bench-arvp.mjs --fastify
       - run: pnpm build
