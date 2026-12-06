@@ -9,3 +9,6 @@
 - Test checks structural bindings, exact evidence inclusion, level coverage and runtime isolation. Does not verify educational correctness or claim model quality. Existing evaluation baseline kept unchanged to avoid conflating expansion and benchmark. No deployment, database changes, new package, model or cost request.
 
 Next: review/expand other mentors and general domains, clear sources and approve content via human review manifest. Build held-out evaluation after content review, then integrate provider with validated output in AI-07B. Security/UX release gates remain open.
+
+## Correction — AI-07A.3.1
+Candidate 653ab89 failed both Production QA 47610453438 and Editorial QA 47610453440: foundation nazm exercise had one misconception while the regression requires at least two. Added a distinct misconception about unjustified change of the light source when the room is fronted. All 12 exercise arrays checked for nonempty unique entries, literal evidence and minimum counts before committing. No relaxation of tests or promotion of drafts. New CI pending.
