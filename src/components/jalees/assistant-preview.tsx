@@ -45,10 +45,11 @@ export function AssistantPreview() {
   const staging=localSession?.mode==='staging-mock'
   const dynamicMock=localSession?.mode==='dynamic-mock'||staging
   const delivery=localSession?.mode==='delivery-mock'
-  const live=localSession?.mode==='protected-groq'
+  const hostedLive=localSession?.mode==='staging-groq'
+  const live=localSession?.mode==='protected-groq'||hostedLive
   const promptAllowed=delivery||live?allowedDeliveryPrompt:allowedLocalPrompt
   const restricted=local && !dynamicMock
-  const localLabel=live?'اختبار حي محمي · Groq':delivery?'عرض محلي محمي · محاكاة متكاملة':staging?'محاكاة محمية عبر الإنترنت':dynamicMock?'محاكاة محلية ديناميكية':localSession?.mode==='groq'?'اختبار حي · Groq':'اختبار محلي · مزود محاكى'
+  const localLabel=hostedLive?'اختبار حي محمي عبر الإنترنت · Groq':live?'اختبار حي محمي · Groq':delivery?'عرض محلي محمي · محاكاة متكاملة':staging?'محاكاة محمية عبر الإنترنت':dynamicMock?'محاكاة محلية ديناميكية':localSession?.mode==='groq'?'اختبار حي · Groq':'اختبار محلي · مزود محاكى'
   const expression = mascotFor(pending ? 'sending' : last?.status === 'failed' ? 'provider_error' :
     last?.status === 'accepted' && last.reply?.kind === 'explanation' ? 'accepted' :
     last?.reply?.kind==='clarification'?'clarification':'ready')
@@ -105,7 +106,7 @@ export function AssistantPreview() {
           <h1>مساعد جليس</h1>
           <p>رفيقك في اللغة العربية والأدب.</p>
         </div>
-        <Link href={(dynamicMock&&!staging)||delivery||live?"/majlis/?local=1":"/majlis/"} prefetch={false} className="secondary-button">
+        <Link href={(dynamicMock&&!staging)||delivery||(live&&!hostedLive)?"/majlis/?local=1":"/majlis/"} prefetch={false} className="secondary-button">
           <Icon name="book" /> اختر جليسك
         </Link>
         <Link href="/library/" prefetch={false} className="secondary-button">مكتبة النصوص والمراجع</Link>

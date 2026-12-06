@@ -9,8 +9,13 @@ export function readStagingConfig(env: NodeJS.ProcessEnv) {
       env.CI || env.NODE_ENV === 'test' ||
       env.AI_LOCAL_ASSISTANT || env.AI_LOCAL_DYNAMIC_MOCK || env.AI_INTERNAL_TEST ||
       env.AI_INTERNAL_TOKEN || env.AI_INDEX || env.GROQ_API_KEY || env.GROQ_MODEL ||
-      Object.keys(env).some(k=>k.startsWith('JALEES_LIVE_PREVIEW')&&!!env[k])) return invalid()
+      Object.keys(env).some(k=>/^(?:JALEES_LIVE_PREVIEW|JALEES_HOSTED_LIVE)/.test(k)&&!!env[k])) return invalid()
+  return readStagingNetworkConfig(env)
+}
 
+/** Network settings only; callers must first validate their distinct execution mode. */
+export function readStagingNetworkConfig(env:NodeJS.ProcessEnv){
+  const invalid=()=>{throw Error('Invalid protected staging network configuration')}
   const origin = env.JALEES_STAGING_ORIGIN ?? ''
   if (!/^https:\/\/[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.onrender\.com$/.test(origin) ||
       origin === 'https://jalees-shiraa-2026.onrender.com' ||

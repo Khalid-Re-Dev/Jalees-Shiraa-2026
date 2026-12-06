@@ -16,6 +16,7 @@ import type { Provider } from './dialogue.ts'
 import { createProtectedSyntheticIntegration, allowsSyntheticGeneral, allowsSyntheticGuided } from './protected-integration.ts'
 import { makeGuidedState, registerScopedGuidedMajlis } from './guided-routes.ts'
 import { readStagingConfig } from './staging-config.ts'
+import type { HostedLiveGate } from './hosted-live-grant.ts'
 import { createIdentityProvider, readIdentityConfig, IdentityFailure } from './identity.ts'
 import type { IdentityGrant, IdentityProvider } from './identity.ts'
 import { durableTurn, guardedOpen } from './checkpoint-repository.ts'
@@ -39,7 +40,7 @@ const makeState=(owner:string)=>session(owner,'pilot',0,{mode:'general',domain:'
 type Rate={until:number;count:number}
 type Access={owner:string;epoch:string;expires:number;state:ReturnType<typeof makeState>;
   guided:ReturnType<typeof makeGuidedState>;abort:AbortController;rate:Rate;identity?:IdentityGrant;checkpoint?:Checkpoint;busy?:boolean;openUncertain?:boolean}
-type Options={config:ReturnType<typeof readStagingConfig>;root:string;index:ReturnType<typeof loadIndex>;clock?:()=>number;identityProvider?:IdentityProvider;checkpointRepository?:CheckpointRepository;syntheticAssessmentTransport?:CompletionTransport;offlineIntegrationProvider?:Provider}
+type Options={config:ReturnType<typeof readStagingConfig>;root:string;index:ReturnType<typeof loadIndex>;clock?:()=>number;identityProvider?:IdentityProvider;checkpointRepository?:CheckpointRepository;syntheticAssessmentTransport?:CompletionTransport;offlineIntegrationProvider?:Provider;hostedLive?:HostedLiveGate}
 type Message={epoch:string;id:string;revision:number;text:string}
 
 const accessPage=(active:boolean,identityMode:boolean,persistent:boolean)=>'<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>جليس — اختبار محمي</title><style>body{font-family:system-ui,sans-serif;background:#f8eee2;color:#06333d;max-width:32rem;margin:4rem auto;padding:1rem;line-height:1.7}input,button{font:inherit;margin:.5rem 0}input[type=password]{width:100%;box-sizing:border-box;padding:.5rem}button{padding:.5rem 1rem}a{color:inherit}</style><main><h1>جليس — بيئة اختبار محمية</h1><p>للمختبرين البالغين المصرح لهم فقط. جميع الإجابات والتمارين اصطناعية. لا تدخل بيانات شخصية أو بيانات طلاب. الجلسة الحوارية مؤقتة وتنتهي خلال ساعتين كحد أقصى أو عند إعادة تشغيل الخدمة.</p>'+
@@ -48,7 +49,8 @@ const accessPage=(active:boolean,identityMode:boolean,persistent:boolean)=>'<!do
   '<form method="post" action="/__jalees/login"><label for="secret">رمز الدخول</label><input id="secret" name="secret" type="password" autocomplete="off" maxlength="64" required>'+ (identityMode?'<p><label for="email">بريد حساب الاختبار</label><input id="email" name="email" type="email" autocomplete="username" maxlength="254" required></p><p><label for="password">كلمة مرور الحساب</label><input id="password" name="password" type="password" autocomplete="current-password" maxlength="256" required></p>':'')+'<label><input type="checkbox" name="adult" value="yes" required> أؤكد أنني بالغ وسأستخدم بيانات اصطناعية فقط.</label><p><button type="submit">دخول</button></p></form>')+'</main></html>'
 
 /** Dedicated protected synthetic staging boundary; never launches the loopback QA app. */
-export async function stagingApp({config,root:directory,index,clock=Date.now,identityProvider,checkpointRepository,syntheticAssessmentTransport,offlineIntegrationProvider}:Options){
+export async function stagingApp({config,root:directory,index,clock=Date.now,identityProvider,checkpointRepository,syntheticAssessmentTransport,offlineIntegrationProvider,hostedLive}:Options){
+  if(hostedLive&&(identityProvider||checkpointRepository||syntheticAssessmentTransport||offlineIntegrationProvider||hostedLive.origin!==config.origin))throw Error('Hosted live preview is isolated from accounts, storage and mock injection')
   // Trusted in-process injection only: launchStaging never selects this profile.
   if(offlineIntegrationProvider&&(identityProvider||checkpointRepository||syntheticAssessmentTransport))throw Error('Offline integration cannot use accounts, storage or another assessment transport')
   if(syntheticAssessmentTransport&&(identityProvider||checkpointRepository))throw Error('Assessment experiment cannot use accounts or durable storage')
@@ -57,7 +59,7 @@ export async function stagingApp({config,root:directory,index,clock=Date.now,ide
   const root=await realpath(directory)
   if(!(await stat(join(root,'assistant','index.html'))).isFile())throw Error('Build the static assistant first')
   const host=new URL(config.origin).host
-  const app=Fastify({logger:false,bodyLimit:8192,requestTimeout:8000,connectionTimeout:10000,
+  const app=Fastify({logger:false,bodyLimit:8192,requestTimeout:hostedLive?30000:8000,connectionTimeout:hostedLive?35000:10000,
     ajv:{customOptions:{removeAdditional:false,coerceTypes:false}}})
   const access=new Map<string,Access>()
   const loginRate:Rate={until:0,count:0},globalRate:Rate={until:0,count:0}
@@ -70,6 +72,7 @@ export async function stagingApp({config,root:directory,index,clock=Date.now,ide
     const value=access.get(key)
     access.delete(key)
     value?.abort.abort(new Failure(403))
+    if(value)hostedLive?.revoke(value.owner)
   }
   function prune(){
     for(const [key,value] of access)if(value.expires<=clock())revoke(key)
@@ -100,14 +103,15 @@ export async function stagingApp({config,root:directory,index,clock=Date.now,ide
     }
   }
   const integration=offlineIntegrationProvider?createProtectedSyntheticIntegration(offlineIntegrationProvider):undefined
-  const handle=createPipeline({index,provider:integration?.provider??createProviderAdapter(r=>syntheticConversationProvider(r.messages.map(m=>({...m})),r.maxTokens,r.signal)),syntheticConversation:true,policy:({principal})=>({allow:[...access.values()].some(a=>a.owner===principal && a.expires>clock())}),
+  const handle=createPipeline({index,provider:hostedLive?.provider??integration?.provider??createProviderAdapter(r=>syntheticConversationProvider(r.messages.map(m=>({...m})),r.maxTokens,r.signal)),syntheticConversation:true,timeout:hostedLive?25000:4500,policy:({principal})=>({allow:[...access.values()].some(a=>a.owner===principal && a.expires>clock())}),
     inputBudget:16384,inputTokens:4096,outputBudget:512,outputBytes:4096,countTokens:text=>Buffer.byteLength(text,'utf8')})
-  const snapshot=(value:Access)=>({epoch:value.epoch,revision:value.state.revision,mode:'staging-mock' as const,...(integration?{integrationMode:'offline-contract' as const}:{}),...(checkpointRepository?{progressAvailable:true as const}:{}) ,...(value.openUncertain?{openUncertain:true as const}:{})})
-  app.addHook('onClose',async()=>{for(const key of access.keys())revoke(key)})
+  const snapshot=(value:Access)=>({epoch:value.epoch,revision:value.state.revision,mode:hostedLive?'staging-groq' as const:'staging-mock' as const,...(hostedLive?{liveBudget:hostedLive.status()}:{}),...(integration?{integrationMode:'offline-contract' as const}:{}),...(checkpointRepository?{progressAvailable:true as const}:{}) ,...(value.openUncertain?{openUncertain:true as const}:{})})
+  app.addHook('onClose',async()=>{for(const key of access.keys())revoke(key);hostedLive?.close()})
   app.addContentTypeParser('application/x-www-form-urlencoded',{parseAs:'string'},(_req,value,done)=>done(null,value))
   app.setErrorHandler((error,_req,reply)=>{
     const status=error instanceof Failure || error instanceof IdentityFailure?error.status:
       error && typeof error==='object' && 'statusCode' in error && typeof error.statusCode==='number' && error.statusCode>=400 && error.statusCode<500?error.statusCode:503
+    if(hostedLive&&[408,422,502,503].includes(status))hostedLive.stop()
     reply.code(status).send({kind:status===429?'quota_exhausted':status===408?'timeout':status===502?'invalid_generation':'rejected'})
   })
   app.addHook('onRequest',async(req,reply)=>{
@@ -131,6 +135,10 @@ export async function stagingApp({config,root:directory,index,clock=Date.now,ide
       }
       throw new Failure(403)
     }
+    if(hostedLive&&!hostedLive.active(value.owner)&&path!=='/__jalees/live'&&path!=='/__jalees/logout'){
+      if(req.method==='GET'&&!path.startsWith('/__jalees')&&req.headers.accept?.includes('text/html'))return reply.code(303).header('location','/__jalees/live').send()
+      throw new Failure(403)
+    }
     // Revocation must remain available even after a request quota is exhausted.
     if(path.startsWith('/__jalees') && !(path==='/__jalees/logout' && req.method==='POST')){
       charge(globalRate,240);charge(value.rate,60)
@@ -140,7 +148,23 @@ export async function stagingApp({config,root:directory,index,clock=Date.now,ide
   app.get('/healthz',async()=>({ok:true}))
   app.get('/__jalees/login',async(req,reply)=>reply.type('text/html; charset=utf-8')
     .header('content-security-policy',"default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
-    .send(accessPage(!!lookup(req),!!identityProvider,!!checkpointRepository)))
+    .send(hostedLive?accessPage(!!lookup(req),false,false).replace('جميع الإجابات والتمارين اصطناعية.','المحادثة الحية مقيدة بنصوص وأسئلة اصطناعية وتفويض موقّع.').replace('href="/assistant/"','href="/__jalees/live"'):accessPage(!!lookup(req),!!identityProvider,!!checkpointRepository)))
+  if(hostedLive){
+    app.get('/__jalees/live',async(req,reply)=>{
+      const value=authorize(req)
+      if(hostedLive.active(value.owner))return reply.code(303).header('location','/assistant/').send()
+      const challenge=JSON.stringify(hostedLive.challenge(value.owner))
+      return reply.type('text/html; charset=utf-8').header('content-security-policy',"default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'").send('<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>تفويض جليس الحي</title><style>body{font-family:system-ui,sans-serif;max-width:40rem;margin:3rem auto;padding:1rem;line-height:1.7;background:#f8eee2;color:#06333d}textarea{width:100%;box-sizing:border-box}button{font:inherit}</style><main><h1>تفويض العرض الحي المحمي</h1><p>لا يوجد اتصال بالنموذج قبل قبول تفويض موقّع لهذا التشغيل. انسخ تحدي التفويض إلى ملف محلي، ووقّعه خارج الخادم بعد تحقق الأهلية والحصة. لا تدخل مفتاح Groq هنا.</p><label>تحدي التشغيل<textarea readonly dir="ltr" rows="6">'+challenge+'</textarea></label><form method="post" action="/__jalees/live"><label>التفويض الموقّع<textarea name="grant" dir="ltr" rows="5" maxlength="2048" required></textarea></label><button type="submit">تفعيل التجربة المحدودة</button></form><form method="post" action="/__jalees/logout"><button type="submit">خروج</button></form></main></html>')
+    })
+    app.post('/__jalees/live',async(req,reply)=>{
+      const value=authorize(req)
+      if(typeof req.body!=='string'||req.body.length>4096)throw new Failure(400)
+      const form=new URLSearchParams(req.body)
+      if([...form.keys()].join()!=='grant')throw new Failure(400)
+      hostedLive.activate(value.owner,form.get('grant')??'')
+      return reply.code(303).header('location','/assistant/').send()
+    })
+  }
   app.post('/__jalees/login',async(req,reply)=>{
     if(typeof req.body!=='string' || req.body.length>2048)throw new Failure(400)
     const form=new URLSearchParams(req.body)
@@ -149,6 +173,7 @@ export async function stagingApp({config,root:directory,index,clock=Date.now,ide
        !/^[a-f0-9]{64}$/.test(secret) || !timingSafeEqual(hash(secret),config.accessDigest))throw new Failure(403)
     prune()
     const prior=credential(req)
+    if(hostedLive&&(!hostedLive.canLogin()||(access.size&&!access.has(prior))))throw new Failure(403)
     if(access.size>=8 && !access.has(prior))throw new Failure(429)
     const identity=identityProvider?await identityProvider.login(form.get('email')??'',form.get('password')??''):undefined
     // Recheck the cap after network I/O; never attach a new account to old conversation state.
@@ -164,16 +189,18 @@ export async function stagingApp({config,root:directory,index,clock=Date.now,ide
     if(previous)await identityProvider?.logout(previous.token).catch(()=>{})
     // No await between the final capacity check and insertion.
     prune()
+    if(hostedLive&&(!hostedLive.canLogin()||access.size))throw new Failure(403)
     if(access.size>=8){if(identity)await identityProvider?.logout(identity.token).catch(()=>{});throw new Failure(429)}
     const token=randomBytes(32).toString('hex')
     const owner=randomUUID(),epoch=nonce()
     access.set(hash(token).toString('hex'),{owner,epoch,expires:Math.min(clock()+remaining,identity?.identity.expiresAt??Infinity),state:makeState(owner),
       guided:makeGuidedState(epoch),abort:new AbortController(),rate:{until:0,count:0},identity})
-    return reply.header('set-cookie',cookie(token,Math.floor(remaining/1000))).code(303).header('location','/assistant/').send()
+    return reply.header('set-cookie',cookie(token,Math.floor(remaining/1000))).code(303).header('location',hostedLive?'/__jalees/live':'/assistant/').send()
   })
   app.post('/__jalees/logout',async(req,reply)=>{
     const value=authorize(req);revoke(credential(req))
     reply.header('set-cookie',cookie('',0))
+    if(hostedLive&&req.headers['content-type']?.startsWith('application/json'))return reply.send({closed:true})
     if(value.identity && identityProvider){
       try{await identityProvider.logout(value.identity.token)}catch{return reply.code(503).send({kind:'local_logout_complete_remote_unconfirmed'})}
     }
@@ -190,13 +217,13 @@ export async function stagingApp({config,root:directory,index,clock=Date.now,ide
     revision:{type:'integer',minimum:0},text:{type:'string',maxLength:1000}})},async(req,reply)=>{
     const value=authorize(req)
     if(req.body.epoch!==value.epoch || value.busy)throw new Failure(409)
-    if(integration&&!allowsSyntheticGeneral(req.body.text))throw new Failure(403)
+    if((integration||hostedLive)&&!allowsSyntheticGeneral(req.body.text))throw new Failure(403)
     const controller=new AbortController()
     const cancel=()=>controller.abort(new Failure(408))
     reply.raw.once('close',cancel)
     const {id,revision,text}=req.body
     try{
-      const signal=AbortSignal.any([controller.signal,value.abort.signal])
+      const signal=AbortSignal.any([controller.signal,value.abort.signal,...(hostedLive?[hostedLive.assertActive(value.owner).signal]:[])])
       const request={id,revision,text,op:'message' as const}
       let result
       if(checkpointRepository){
@@ -232,9 +259,9 @@ export async function stagingApp({config,root:directory,index,clock=Date.now,ide
   })
   registerScopedGuidedMajlis(app,req=>{
     const value=authorize(req)
-    return {owner:value.owner,epoch:value.epoch,guided:value.guided,signal:value.abort.signal,verifyDelivery:()=>verifyAccess(req,value),
+    return {owner:value.owner,epoch:value.epoch,guided:value.guided,signal:hostedLive?AbortSignal.any([value.abort.signal,hostedLive.assertActive(value.owner).signal]):value.abort.signal,verifyDelivery:()=>verifyAccess(req,value),
       persistence:checkpointRepository&&value.identity?{repository:checkpointRepository,actor:value.identity.identity,verify:()=>verifyAccess(req,value)}:undefined}
-  },integration?.assessment??syntheticAssessmentTransport,integration?allowsSyntheticGuided:undefined)
+  },hostedLive?.assessment??integration?.assessment??syntheticAssessmentTransport,(integration||hostedLive)?allowsSyntheticGuided:undefined,hostedLive?'local-trial':'standard',hostedLive?()=>hostedLive.status():undefined)
   // Archived progress only; no transcript or reconstruction of evaluator state.
   if(checkpointRepository){
     const refSchema={type:'string',pattern:'^[0-9a-fA-F-]{36}$'}
