@@ -8,10 +8,11 @@ import { compile } from '../server/ai/compile.ts'
 import { loadIndex } from '../server/ai/retrieval.ts'
 import { localAssistantApp,launchLocalAssistant } from '../server/ai/local-assistant.ts'
 import { mockProvider } from '../server/ai/providers.ts'
+import { syntheticGuidedExample } from '../src/lib/jalees/synthetic-demo.ts'
 import { decodeLocalReply,decodeSession,localPrompts,localOrigin } from '../src/lib/jalees/local-assistant.ts'
 
 const host=new URL(localOrigin).host
-async function setup(t,provider=mockProvider,mode='mock',dynamicMock=false,metrics){
+async function setup(t,provider=mockProvider,mode='mock',dynamicMock=false,metrics,deliveryPreview=false){
   const dir=await mkdtemp(join(tmpdir(),'jalees-local-test-'))
   t.after(()=>rm(dir,{recursive:true,force:true}))
   const path=join(dir,'index.json'),root=join(dir,'out')
@@ -19,7 +20,7 @@ async function setup(t,provider=mockProvider,mode='mock',dynamicMock=false,metri
   await mkdir(join(root,'assistant'),{recursive:true})
   await writeFile(join(root,'assistant','index.html'),'<html>assistant</html>')
   await writeFile(join(dir,'private.txt'),'not public')
-  const {app,launchUrl}=await localAssistantApp({root,index:loadIndex(path),provider,mode,dynamicMock,metrics})
+  const {app,launchUrl}=await localAssistantApp({root,index:loadIndex(path),provider,mode,dynamicMock,metrics,deliveryPreview})
   t.after(()=>app.close())
   const entry=new URL(launchUrl).pathname
   const request=(method,url,body,headers={})=>app.inject({method,url,headers:{host,...headers},...(body?{payload:body}:{})})
@@ -146,4 +147,54 @@ test('guided mock routes enforce ownership, host-selected state and stale reset 
   const next=(await request('GET',url,undefined,headers)).json()
   assert.equal(next.current,null)
   assert.equal((await request('POST',url+'/start',{...start,epoch:next.epoch},headers)).statusCode,200)
+})
+
+test('delivery rehearsal is mock-only, fixed-input, and allows general conversation via the protected local gateway',async t=>{
+  t.mock.method(globalThis,'fetch',async()=>{assert.fail('External fetch forbidden')})
+  const {request,claim}=await setup(t,mockProvider,'mock',false,undefined,true)
+  const headers={cookie:await claim(),origin:localOrigin}
+  const status=decodeSession((await request('GET','/__jalees/status',undefined,headers)).json())
+  assert.equal(status.mode,'delivery-mock')
+  const send=(id,revision,text)=>request('POST','/__jalees/message',{epoch:status.epoch,id,revision,text},headers)
+  assert.equal((await send('invalid',0,'unapproved')).statusCode,403)
+  const first=await send('first',0,localPrompts[0])
+  assert.equal(first.statusCode,200,first.body)
+  assert.equal(decodeLocalReply(first.json(),0).kind,'explanation')
+  assert.deepEqual((await send('first',0,localPrompts[0])).json(),first.json())
+  assert.equal((await send('second',1,'وضح أكثر')).statusCode,200)
+  await assert.rejects(setup(t,mockProvider,'groq',false,undefined,true),/mock only/)
+  await assert.rejects(setup(t,mockProvider,'mock',true,undefined,true),/mock only/)
+  await assert.rejects(setup(t,async()=>{throw Error('must not call')},'mock',false,undefined,true),/mock only/)
+  const env={AI_LOCAL_ASSISTANT:'true',AI_INTERNAL_TEST:'true',AI_ADULT_SYNTHETIC_TEST:'true',AI_LOCAL_DELIVERY_PREVIEW:'true',AI_PROVIDER:'groq',AI_LIVE:'true'}
+  await assert.rejects(launchLocalAssistant(env),/mock-only/)
+})
+test('delivery rehearsal exposes only scripted foundation examples and completes a guided journey',async t=>{
+  t.mock.method(globalThis,'fetch',async()=>{assert.fail('External fetch forbidden')})
+  const {request,claim}=await setup(t,mockProvider,'mock',false,undefined,true)
+  const headers={cookie:await claim(),origin:localOrigin},url='/__jalees/majlis'
+  const initial=(await request('GET',url,undefined,headers)).json()
+  assert.equal(initial.fixtureMode,true)
+  const start={epoch:initial.epoch,mentor:'al-jahiz',level:'foundation'}
+  assert.equal((await request('POST',url+'/start',{...start,level:'advanced'},headers)).statusCode,403)
+  const opened=await request('POST',url+'/start',start,headers)
+  assert.equal(opened.statusCode,200,opened.body)
+  let state=opened.json()
+  const turn=async(action,text='',evidence='',id='step-'+state.revision)=>{
+    const res=await request('POST',url+'/turn',{epoch:initial.epoch,session:state.session,revision:state.revision,id,action,text,evidence},headers)
+    assert.equal(res.statusCode,200,res.body)
+    state=res.json()
+  }
+  await turn('ready')
+  assert.equal(state.stage,'prior')
+  const wrong=await request('POST',url+'/turn',{epoch:initial.epoch,session:state.session,revision:state.revision,id:'bad',action:'respond',text:'arbitrary response',evidence:''},headers)
+  assert.equal(wrong.statusCode,403)
+  for(let i=0;i<6;i++){
+    const sample=syntheticGuidedExample(state.mentor,state.stage)
+    assert.ok(sample,state.stage)
+    await turn('respond',sample.text,sample.evidence)
+  }
+  assert.equal(state.complete,true)
+  assert.ok(state.summary)
+  assert.equal(syntheticGuidedExample('__proto__','prior'),null)
+  assert.equal(syntheticGuidedExample('al-jahiz','constructor'),null)
 })
