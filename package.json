@@ -13,7 +13,8 @@
     "ai:local": "node server/ai/local-assistant.ts",
     "ai:staging": "node server/ai/staging.ts",
     "knowledge:audit": "node scripts/audit-knowledge.mjs",
-    "knowledge:evaluate": "node scripts/evaluate-retrieval.mjs"
+    "knowledge:evaluate": "node scripts/evaluate-retrieval.mjs",
+    "ai:hosted-live": "node server/ai/hosted-live.ts"
   },
   "dependencies": {
     "@fontsource/ibm-plex-sans-arabic": "5.3.0",
