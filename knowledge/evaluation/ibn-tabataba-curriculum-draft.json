@@ -11,10 +11,10 @@
       "concept": "يفحص المتعلم صلة التفاصيل بالغرض العام، ويقارن أثر ترتيبها. الترابط لا يعني منع الانتقال بين موضوعين، بل البحث عن صلة مفهومة بينهما.",
       "source": {
         "id": "iyar-al-shir",
-        "status": "search-lead-only",
-        "locatorId": null,
-        "leadUrl": "https://khzanah.com/books/6911",
-        "relation": "مدخل تربوي مستلهم من نتائج البحث عن اتصال معاني القصيدة والتخلص؛ الموضع المطبوع غير متحقق."
+        "status": "text-inspected",
+        "locatorId": "composition-transitions",
+        "leadUrl": null,
+        "relation": "تطبيق تربوي معاصر مستند إلى الموضع الرقمي المحدد؛ ليس اقتباسًا أو اعتمادًا نهائيًا."
       },
       "supplement": null,
       "exercises": [
@@ -80,10 +80,10 @@
       "concept": "تُدرس قيمة اللفظ من أثره في أداء المعنى المحدد، لا من غرابته أو زخرفته وحدهما. البدائل اللغوية قد تكون صحيحة لكنها تصور الحدث على نحو مختلف.",
       "source": {
         "id": "iyar-al-shir",
-        "status": "search-lead-only",
-        "locatorId": null,
-        "leadUrl": "https://khzanah.com/books/6911",
-        "relation": "تطبيق معاصر على نتائج البحث عن ملاءمة الألفاظ للمعاني واجتناب التكلف."
+        "status": "text-inspected",
+        "locatorId": "word-meaning-fit",
+        "leadUrl": null,
+        "relation": "تطبيق تربوي معاصر مستند إلى الموضع الرقمي المحدد؛ ليس اقتباسًا أو اعتمادًا نهائيًا."
       },
       "supplement": null,
       "exercises": [
@@ -215,10 +215,10 @@
       "concept": "يفرق المتعلم بين انطباع شخصي وحكم نقدي معلل. يذكر معيارًا مناسبًا وشاهدًا وأثره، ويقبل تفسيرًا آخر متسقًا مع النص.",
       "source": {
         "id": "iyar-al-shir",
-        "status": "search-lead-only",
-        "locatorId": null,
-        "leadUrl": "https://khzanah.com/books/6911",
-        "relation": "تطبيق حديث على نتائج البحث عن تقويم جودة التأليف واللفظ والمعنى، دون ادعاء موضع محقق."
+        "status": "text-inspected",
+        "locatorId": "word-meaning-fit",
+        "leadUrl": null,
+        "relation": "تطبيق تربوي معاصر مستند إلى الموضع الرقمي المحدد؛ ليس اقتباسًا أو اعتمادًا نهائيًا."
       },
       "supplement": null,
       "exercises": [

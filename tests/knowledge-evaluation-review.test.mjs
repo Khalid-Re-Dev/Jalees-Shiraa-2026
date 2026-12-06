@@ -14,7 +14,7 @@ test('editorial queue enumerates every reviewable item and binds pending researc
   assert.equal(q.rows.length,56);assert.equal(q.curationDrafts,24)
   assert.equal(q.approved,0);assert.equal(q.exportReady,false)
   assert.equal(q.rows.filter(r=>r.kind==='curriculum-exercise').length,32)
-  assert.equal(q.rows.filter(r=>r.reasons.includes('primary-locator-unresolved')).length,16)
+  assert.equal(q.rows.filter(r=>r.reasons.includes('primary-locator-unresolved')).length,10)
   assert.ok(q.rows.every(r=>/^[a-f0-9]{64}$/.test(r.digest)&&r.reasons.includes('human-content-review-pending')))
   assert.equal(fingerprint({b:1,a:2}),fingerprint({a:2,b:1}))
   assert.notEqual(fingerprint({text:'أ'}),fingerprint({text:'ب'}))

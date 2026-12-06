@@ -12,12 +12,19 @@ test('Ibn Tabataba drafts preserve unresolved primary provenance and separate pr
   assert.equal(d.schemaVersion,1);assert.equal(d.status,'draft')
   assert.equal(d.purpose,'offline-editorial-only');assert.equal(d.mentor,'ibn-tabataba')
   assert.equal(d.units.length,5);assert.equal(new Set(d.units.map(x=>x.id)).size,5)
-  assert.equal(research.sources.find(r=>r.sourceId==='iyar-al-shir').access,'search-metadata-only')
+  assert.equal(research.sources.find(r=>r.sourceId==='iyar-al-shir').access,'text-inspected')
   for(const u of d.units){
     assert.ok(u.title.trim()&&u.concept.trim()&&u.source.relation.trim())
     assert.equal(u.source.id,'iyar-al-shir');assert.equal(sources.get(u.source.id).status,'candidate')
-    assert.equal(u.source.status,'search-lead-only');assert.equal(u.source.locatorId,null)
-    assert.equal(new URL(u.source.leadUrl).protocol,'https:')
+    const linked={'composition-coherence':'composition-transitions','word-meaning-fit':'word-meaning-fit','critical-judgment':'word-meaning-fit'}[u.id]
+    if(linked){
+      assert.equal(u.source.status,'text-inspected');assert.equal(u.source.locatorId,linked)
+      assert.equal(u.source.leadUrl,null)
+      assert.ok(research.sources.find(r=>r.sourceId==='iyar-al-shir').locators.some(l=>l.id===linked))
+    }else{
+      assert.equal(u.source.status,'search-lead-only');assert.equal(u.source.locatorId,null)
+      assert.equal(new URL(u.source.leadUrl).protocol,'https:')
+    }
     if(u.id==='rhythm-versus-meter'){
       const s=u.supplement
       assert.equal(s.id,'mizan-al-dhahab');assert.equal(sources.get(s.id).status,'candidate')
