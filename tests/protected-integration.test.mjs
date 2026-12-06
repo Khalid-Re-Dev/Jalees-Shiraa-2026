@@ -141,3 +141,44 @@ test('fixed negative assessment holds stage; no silent advancement',async t=>{
   assert.equal(counter.count,3)
   assert.equal(c.state().complete,false)
 })
+
+test('reset rotates epochs and rejects delayed guided requests without calling the provider',async t=>{
+  t.mock.method(globalThis,'fetch',async()=>{assert.fail('Network forbidden')})
+  const counter={count:0}
+  const {request,login}=await setup(t,scripted(counter))
+  const cookie=await login(),c=await council(request,cookie,'al-jurjani')
+  const stale=c.payload('delayed','ready')
+  const old=(await request('GET','/__jalees/status',undefined,cookie)).json()
+  const reset=await request('POST','/__jalees/reset',{epoch:old.epoch},cookie)
+  assert.equal(reset.statusCode,200)
+  assert.notEqual(reset.json().epoch,old.epoch)
+  assert.equal((await request('POST','/__jalees/majlis/turn',stale,cookie)).statusCode,409)
+  assert.equal((await request('GET','/__jalees/majlis',undefined,cookie)).json().current,null)
+  assert.equal(counter.count,0)
+})
+test('logout cancels in-flight provider work and late completion cannot be delivered',async t=>{
+  t.mock.method(globalThis,'fetch',async()=>{assert.fail('Network forbidden')})
+  let enter,release
+  const entered=new Promise(resolve=>{enter=resolve})
+  const held=new Promise(resolve=>{release=resolve})
+  let calls=0
+  const {request,login}=await setup(t,async(messages,maxTokens,signal)=>{
+    calls++
+    enter()
+    await held
+    return {...await syntheticConversationProvider(messages,maxTokens,new AbortController().signal),usage}
+  })
+  const cookie=await login()
+  const status=(await request('GET','/__jalees/status',undefined,cookie)).json()
+  const pending=request('POST','/__jalees/message',{epoch:status.epoch,id:'pending',revision:0,text:'ما معنى النهر في المشهد؟'},cookie)
+  try {
+    await entered
+    assert.equal((await request('POST','/__jalees/logout',undefined,cookie)).statusCode,303)
+    const result=await pending
+    assert.notEqual(result.statusCode,200)
+    assert.equal((await request('GET','/__jalees/status',undefined,cookie)).statusCode,403)
+    const next=await login()
+    assert.equal((await request('GET','/__jalees/status',undefined,next)).json().revision,0)
+    assert.equal(calls,1)
+  }finally{release()}
+})
