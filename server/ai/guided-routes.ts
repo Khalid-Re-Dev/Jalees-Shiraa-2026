@@ -20,7 +20,7 @@ export function registerGuidedMajlis(app:FastifyInstance,authorize:(req:FastifyR
   registerScopedGuidedMajlis(app,req=>{authorize(req);return {owner,epoch:epoch(),guided}})
 }
 
-export function registerScopedGuidedMajlis(app:FastifyInstance,resolveScope:(req:FastifyRequest)=>GuidedScope,syntheticAssessmentTransport?:CompletionTransport,inputGuard?:Parameters<typeof guidedSession>[4],profile:'standard'|'local-trial'='standard',liveBudget?:()=>{remaining:number;stopped:boolean}){
+export function registerScopedGuidedMajlis(app:FastifyInstance,resolveScope:(req:FastifyRequest)=>GuidedScope,syntheticAssessmentTransport?:CompletionTransport,inputGuard?:Parameters<typeof guidedSession>[4],profile:'standard'|'local-trial'='standard',liveBudget?:()=>{remaining:number;stopped:boolean},openEducation=false){
   const prefix='/__jalees/majlis'
   const token={type:'string',minLength:1,maxLength:80}
   const revision={type:'integer',minimum:0}
@@ -32,13 +32,13 @@ export function registerScopedGuidedMajlis(app:FastifyInstance,resolveScope:(req
     if(expected!==undefined && expected!==state.generation)throw new Failure(409)
     return scope
   }
-  app.get(prefix,async req=>{const {guided}=check(req);return {epoch:guided.generation,objectives:Object.fromEntries(Object.entries(exercises).map(([mentor,e])=>[mentor,e.objective])),current:guided.session?.snapshot()??null,...(inputGuard?{fixtureMode:true}:{}),...(liveBudget?{liveBudget:liveBudget()}:{}),...(guided.openUncertain?{openUncertain:true}:{})}})
+  app.get(prefix,async req=>{const {guided}=check(req);return {epoch:guided.generation,objectives:Object.fromEntries(Object.entries(exercises).map(([mentor,e])=>[mentor,e.objective])),current:guided.session?.snapshot()??null,...(inputGuard&&!openEducation?{fixtureMode:true}:{}),...(openEducation?{openEducation:true}:{}),...(liveBudget?{liveBudget:liveBudget()}:{}),...(guided.openUncertain?{openUncertain:true}:{})}})
   app.post<{Body:{epoch:string;mentor:Mentor;level?:'foundation'|'advanced'}}>(prefix+'/start',{schema:{body:{type:'object',additionalProperties:false,required:['epoch','mentor'],properties:{epoch:token,mentor:{enum:Object.keys(exercises)},level:{enum:['foundation','advanced']}}}}},async req=>{
     const {guided,owner,persistence,signal}=check(req,req.body.epoch)
     if(guided.session || guided.busy || guided.openUncertain)throw new Failure(409)
     if(syntheticAssessmentTransport&&persistence)throw new Failure(403)
-    if(inputGuard&&req.body.level==='advanced')throw new Failure(403)
-    const next=guidedSession(owner,req.body.mentor,req.body.level,syntheticAssessmentTransport,inputGuard,profile)
+    if(inputGuard&&!openEducation&&req.body.level==='advanced')throw new Failure(403)
+    const next=guidedSession(owner,req.body.mentor,req.body.level,syntheticAssessmentTransport,inputGuard,profile,openEducation)
     if(persistence){
       guided.busy=true
       try{

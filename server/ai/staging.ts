@@ -16,6 +16,7 @@ import type { Provider } from './dialogue.ts'
 import { createProtectedSyntheticIntegration, allowsSyntheticGeneral, allowsSyntheticGuided } from './protected-integration.ts'
 import { makeGuidedState, registerScopedGuidedMajlis } from './guided-routes.ts'
 import { readStagingConfig } from './staging-config.ts'
+import { createOpenEducationHandler, allowsOpenGuided } from './open-education.ts'
 import type { HostedLiveGate } from './hosted-live-grant.ts'
 import { createIdentityProvider, readIdentityConfig, IdentityFailure } from './identity.ts'
 import type { IdentityGrant, IdentityProvider } from './identity.ts'
@@ -102,10 +103,12 @@ export async function stagingApp({config,root:directory,index,clock=Date.now,ide
       throw error
     }
   }
+  const openEducation=hostedLive?.profile==='open-education'
   const integration=offlineIntegrationProvider?createProtectedSyntheticIntegration(offlineIntegrationProvider):undefined
   const handle=createPipeline({index,provider:hostedLive?.provider??integration?.provider??createProviderAdapter(r=>syntheticConversationProvider(r.messages.map(m=>({...m})),r.maxTokens,r.signal)),syntheticConversation:true,timeout:hostedLive?25000:4500,policy:({principal})=>({allow:[...access.values()].some(a=>a.owner===principal && a.expires>clock())}),
     inputBudget:16384,inputTokens:4096,outputBudget:512,outputBytes:4096,countTokens:text=>Buffer.byteLength(text,'utf8')})
-  const snapshot=(value:Access)=>({epoch:value.epoch,revision:value.state.revision,mode:hostedLive?'staging-groq' as const:'staging-mock' as const,...(hostedLive?{liveBudget:hostedLive.status()}:{}),...(integration?{integrationMode:'offline-contract' as const}:{}),...(checkpointRepository?{progressAvailable:true as const}:{}) ,...(value.openUncertain?{openUncertain:true as const}:{})})
+  const openHandle=openEducation&&hostedLive?createOpenEducationHandler(hostedLive.provider):undefined
+  const snapshot=(value:Access)=>({epoch:value.epoch,revision:value.state.revision,mode:openEducation?'staging-education' as const:hostedLive?'staging-groq' as const:'staging-mock' as const,...(hostedLive?{liveBudget:hostedLive.status()}:{}),...(integration?{integrationMode:'offline-contract' as const}:{}),...(checkpointRepository?{progressAvailable:true as const}:{}) ,...(value.openUncertain?{openUncertain:true as const}:{})})
   app.addHook('onClose',async()=>{for(const key of access.keys())revoke(key);hostedLive?.close()})
   app.addContentTypeParser('application/x-www-form-urlencoded',{parseAs:'string'},(_req,value,done)=>done(null,value))
   app.setErrorHandler((error,_req,reply)=>{
@@ -148,7 +151,7 @@ export async function stagingApp({config,root:directory,index,clock=Date.now,ide
   app.get('/healthz',async()=>({ok:true}))
   app.get('/__jalees/login',async(req,reply)=>reply.type('text/html; charset=utf-8')
     .header('content-security-policy',"default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
-    .send(hostedLive?accessPage(!!lookup(req),false,false).replace('جميع الإجابات والتمارين اصطناعية.','المحادثة الحية مقيدة بنصوص وأسئلة اصطناعية وتفويض موقّع.').replace('href="/assistant/"','href="/__jalees/live"'):accessPage(!!lookup(req),!!identityProvider,!!checkpointRepository)))
+    .send(hostedLive?accessPage(!!lookup(req),false,false).replace('جميع الإجابات والتمارين اصطناعية.','المحادثة الحية للبالغين بتفويض موقّع. استخدم أمثلة غير شخصية؛ ستُرسل المدخلات التعليمية إلى Groq.').replace('href="/assistant/"','href="/__jalees/live"'):accessPage(!!lookup(req),!!identityProvider,!!checkpointRepository)))
   if(hostedLive){
     app.get('/__jalees/live',async(req,reply)=>{
       const value=authorize(req)
@@ -217,7 +220,7 @@ export async function stagingApp({config,root:directory,index,clock=Date.now,ide
     revision:{type:'integer',minimum:0},text:{type:'string',maxLength:1000}})},async(req,reply)=>{
     const value=authorize(req)
     if(req.body.epoch!==value.epoch || value.busy)throw new Failure(409)
-    if((integration||hostedLive)&&!allowsSyntheticGeneral(req.body.text))throw new Failure(403)
+    if((integration||(hostedLive&&!openEducation))&&!allowsSyntheticGeneral(req.body.text))throw new Failure(403)
     const controller=new AbortController()
     const cancel=()=>controller.abort(new Failure(408))
     reply.raw.once('close',cancel)
@@ -251,7 +254,7 @@ export async function stagingApp({config,root:directory,index,clock=Date.now,ide
           return result
         }finally{value.busy=false}
       }
-      result=await handle({principal:value.owner,state:value.state,request,signal})
+      result=await (openHandle??handle)({principal:value.owner,state:value.state,request,signal})
       await verifyAccess(req,value)
       if(authorize(req)!==value || req.body.epoch!==value.epoch)throw new Failure(403)
       return result
@@ -261,7 +264,7 @@ export async function stagingApp({config,root:directory,index,clock=Date.now,ide
     const value=authorize(req)
     return {owner:value.owner,epoch:value.epoch,guided:value.guided,signal:hostedLive?AbortSignal.any([value.abort.signal,hostedLive.assertActive(value.owner).signal]):value.abort.signal,verifyDelivery:()=>verifyAccess(req,value),
       persistence:checkpointRepository&&value.identity?{repository:checkpointRepository,actor:value.identity.identity,verify:()=>verifyAccess(req,value)}:undefined}
-  },hostedLive?.assessment??integration?.assessment??syntheticAssessmentTransport,(integration||hostedLive)?allowsSyntheticGuided:undefined,hostedLive?'local-trial':'standard',hostedLive?()=>hostedLive.status():undefined)
+  },hostedLive?.assessment??integration?.assessment??syntheticAssessmentTransport,openEducation?allowsOpenGuided:(integration||hostedLive)?allowsSyntheticGuided:undefined,hostedLive?'local-trial':'standard',hostedLive?()=>hostedLive.status():undefined,openEducation)
   // Archived progress only; no transcript or reconstruction of evaluator state.
   if(checkpointRepository){
     const refSchema={type:'string',pattern:'^[0-9a-fA-F-]{36}$'}

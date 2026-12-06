@@ -24,15 +24,15 @@ export const localFollowup = 'وضح أكثر'
 export const allowedLocalPrompt = (text:string) => [...localPrompts,localFollowup].some(p=>p===text)
 export const deliveryPrompts = [...localPrompts,localFollowup,'حضر الطالب','مرحبا','شكرا'] as const
 export const allowedDeliveryPrompt = (text:string) => deliveryPrompts.some(p=>p===text)
-export type LocalSession = { epoch:string; revision:number; mode:'mock'|'dynamic-mock'|'groq'|'staging-mock'|'delivery-mock'|'protected-groq'|'staging-groq'; liveBudget?:{remaining:number;stopped:boolean}; progressAvailable?:true; openUncertain?:true }
+export type LocalSession = { epoch:string; revision:number; mode:'mock'|'dynamic-mock'|'groq'|'staging-mock'|'delivery-mock'|'protected-groq'|'staging-groq'|'staging-education'; liveBudget?:{remaining:number;stopped:boolean}; progressAvailable?:true; openUncertain?:true }
 const object=(value:unknown):value is Record<string,unknown>=>!!value && typeof value==='object' && !Array.isArray(value)
 export function decodeSession(value:unknown):LocalSession {
   if(!object(value) || typeof value.epoch!=='string' || !/^[a-f0-9]{32}$/.test(value.epoch) ||
      typeof value.revision!=='number' || !Number.isSafeInteger(value.revision) || value.revision<0 ||
-     (value.mode!=='mock' && value.mode!=='dynamic-mock' && value.mode!=='groq' && value.mode!=='staging-mock' && value.mode!=='delivery-mock' && value.mode!=='protected-groq' && value.mode!=='staging-groq')) throw Error('Invalid local session')
+     (value.mode!=='mock' && value.mode!=='dynamic-mock' && value.mode!=='groq' && value.mode!=='staging-mock' && value.mode!=='delivery-mock' && value.mode!=='protected-groq' && value.mode!=='staging-groq' && value.mode!=='staging-education')) throw Error('Invalid local session')
   const budget=value.liveBudget
-  if((value.mode==='protected-groq'||value.mode==='staging-groq')&&(!object(budget)||typeof budget.remaining!=='number'||!Number.isInteger(budget.remaining)||budget.remaining<0||budget.remaining>10||typeof budget.stopped!=='boolean'))throw Error('Invalid live preview budget')
-  return {epoch:value.epoch,revision:value.revision,mode:value.mode,...((value.mode==='protected-groq'||value.mode==='staging-groq')?{liveBudget:budget as {remaining:number;stopped:boolean}}:{}),...(value.mode==='staging-mock'&&value.progressAvailable===true?{progressAvailable:true as const}:{}),...(value.mode==='staging-mock'&&value.openUncertain===true?{openUncertain:true as const}:{})}
+  if((value.mode==='protected-groq'||value.mode==='staging-groq'||value.mode==='staging-education')&&(!object(budget)||typeof budget.remaining!=='number'||!Number.isInteger(budget.remaining)||budget.remaining<0||budget.remaining>10||typeof budget.stopped!=='boolean'))throw Error('Invalid live preview budget')
+  return {epoch:value.epoch,revision:value.revision,mode:value.mode,...((value.mode==='protected-groq'||value.mode==='staging-groq'||value.mode==='staging-education')?{liveBudget:budget as {remaining:number;stopped:boolean}}:{}),...(value.mode==='staging-mock'&&value.progressAvailable===true?{progressAvailable:true as const}:{}),...(value.mode==='staging-mock'&&value.openUncertain===true?{openUncertain:true as const}:{})}
 }
 export function decodeLocalReply(value:unknown,revision:number):PreviewReply {
   if(!object(value) || value.revision!==revision+1 || value.stage!==0 || typeof value.text!=='string' ||
@@ -42,7 +42,7 @@ export function decodeLocalReply(value:unknown,revision:number):PreviewReply {
        typeof value.quote!=='string' || !value.quote.trim() || value.quote.length>8192) throw Error('Invalid local evidence')
     return {kind:'explanation',text:value.text,source:{id:value.source,label:'شاهد اصطناعي للاختبار فقط',quote:value.quote}}
   }
-  if((value.kind==='insufficient_knowledge'||value.kind==='clarification'||value.kind==='social') && value.source===undefined && value.quote===undefined)
+  if((value.kind==='insufficient_knowledge'||value.kind==='clarification'||value.kind==='social'||value.kind==='model_explanation') && value.source===undefined && value.quote===undefined)
     return {kind:value.kind,text:value.text}
   throw Error('Unexpected local reply')
 }

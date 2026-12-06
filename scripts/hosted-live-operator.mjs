@@ -21,14 +21,14 @@ try{
     if(!path||!/^\w{32,80}$/.test(approvalId??'')||!/^([1-9]|10)$/.test(rawRequests??''))throw Error('Invalid approval arguments')
     const challenge=JSON.parse(await readFile(path,'utf8'))
     if(Object.keys(challenge).sort().join()!=='boot,model,origin,owner,purpose,serviceId'||
-      challenge.purpose!=='jalees-hosted-synthetic-v1'||challenge.origin!=='https://jalees-shiraa-2026-staging.onrender.com'||
+      !['jalees-hosted-synthetic-v1','jalees-hosted-open-education-v1'].includes(challenge.purpose)||challenge.origin!=='https://jalees-shiraa-2026-staging.onrender.com'||
       challenge.serviceId!=='srv-dca4ublg1s2s73aivjk0'||challenge.model!=='qwen/qwen3.8-27b'||
       !/^[a-f0-9]{64}$/.test(challenge.boot)||!(/^[a-f0-9-]{36}$/.test(challenge.owner)))throw Error('Unexpected challenge')
     const privateKey=createPrivateKey(await readFile(keyPath))
     if(privateKey.asymmetricKeyType!=='ed25519')throw Error('Unexpected private key')
     const rl=createInterface({input:stdin,output:stdout})
     let answer
-    try{answer=await rl.question('Fresh separate approval, lawful adult access, current Free plan, inference ZDR and quota verified? Type CONFIRM: ')}finally{rl.close()}
+    try{answer=await rl.question('Profile '+challenge.purpose+': fresh separate approval, lawful adult access, current Free plan, inference ZDR and quota verified? Type CONFIRM: ')}finally{rl.close()}
     if(answer!=='CONFIRM')throw Error('Not authorized')
     // Consume approval locally before printing. Never remove a marker after a failed activation.
     const marker=await open(join(directory,createHash('sha256').update(approvalId).digest('hex')+'.used'),'wx',0o600)

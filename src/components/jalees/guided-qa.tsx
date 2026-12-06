@@ -13,7 +13,7 @@ import { syntheticGuidedExample, syntheticMockGuidedExample } from '@/lib/jalees
 import type { guidedSession, Action } from '../../../server/ai/guided-majlis'
 
 type View=ReturnType<ReturnType<typeof guidedSession>['snapshot']>
-type Status={epoch:string;current:View|null;objectives:Record<string,string>;openUncertain?:boolean;fixtureMode?:true;liveBudget?:{remaining:number;stopped:boolean}}
+type Status={epoch:string;current:View|null;objectives:Record<string,string>;openUncertain?:boolean;fixtureMode?:true;openEducation?:true;liveBudget?:{remaining:number;stopped:boolean}}
 const labels={rapport:'التعارف',prior:'المعرفة السابقة',observation:'الملاحظة',analysis:'التحليل',scaffold:'المساندة',inference:'الاستنتاج',feedback:'المراجعة',reflection:'التأمل'}
 async function request<T>(path:string,body?:object,signal?:AbortSignal):Promise<T>{
   if(location.origin!==localOrigin && !isStagingOrigin(location.origin))throw Error('QA transport disabled')
@@ -47,7 +47,7 @@ export function GuidedQa({mentor,onMode,jurjaniPortrait=false}:{mentor?:string;j
   const staging=isStagingOrigin(location.origin)
   const live=!!status.liveBudget
   const current=status.current
-  const sample=current?(status.fixtureMode?syntheticGuidedExample(current.mentor,current.stage):staging&&current.level==='foundation'?syntheticMockGuidedExample(current.mentor,current.stage):null):null
+  const sample=current?(status.fixtureMode?syntheticGuidedExample(current.mentor,current.stage):staging&&!status.openEducation&&current.level==='foundation'?syntheticMockGuidedExample(current.mentor,current.stage):null):null
   const readingReference=current?mentorReference(current.mentor):undefined
   async function run(path:string,body:object){
     if(!status||controller.current)return
@@ -75,6 +75,7 @@ export function GuidedQa({mentor,onMode,jurjaniPortrait=false}:{mentor?:string;j
   const field='block w-full rounded-xl border border-[var(--line)] bg-[var(--paper)] p-3 text-[var(--ink)]'
   return <section aria-label="مجلس تدريبي اصطناعي" className="mx-auto my-8 max-w-5xl leading-8">
     <p className={styles.notice}>{live?(staging?'تقييم حي محمي عبر الإنترنت · Groq':'تقييم حي محمي عبر Groq'):staging?'محاكاة تعليمية محمية عبر الإنترنت':'محاكاة تعليمية محلية'} للبالغين · النصوص والتمارين اصطناعية. استخدم أمثلة تدريبية فقط.</p>
+    {status.openEducation&&<p className={styles.notice}>اكتب قراءتك الخاصة للنص التدريبي. التقييم من Groq تجريبي وليس حكمًا علميًا على الطالب؛ لا تدخل بيانات شخصية.</p>}
     {status.fixtureMode && <p className={styles.notice}>{live?'اختبار حي بأسئلة ثابتة، والتقييم تجريبي لا يمثل حكمًا علميًا على الطالب. استخدم المثال المحدد فقط.':'بروفة اصطناعية محددة · استخدم المثال التدريبي في كل مرحلة. التقييم محاكى ولا يمثل حكمًا علميًا على الطالب.'}</p>}
     {live?<LivePreviewExit/>:staging&&<form action="/__jalees/logout" method="post"><button className="secondary-button" type="submit">إنهاء الاختبار وتسجيل الخروج</button></form>}
     {status.openUncertain && <div role="alert" className={styles.notice}>تعذّر تأكيد إنشاء سجل المجلس. لن نكرر الإنشاء تلقائيًا. راجع التقدم المحفوظ في المساعد وابدأ محادثة جديدة.<Link href="/assistant/" className="secondary-button">العودة إلى المساعد</Link></div>}

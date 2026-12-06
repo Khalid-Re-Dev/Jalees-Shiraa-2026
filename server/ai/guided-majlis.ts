@@ -69,7 +69,7 @@ async function assessReading(s:State,text:string,quote:string,publicText:string,
   if(stage==='analysis'&&s.stageAttempts>1)s.stage='scaffold'
   return false
 }
-async function apply(s:State,i:Input,signal:AbortSignal,evaluate?:GuidedEvaluator){
+async function apply(s:State,i:Input,signal:AbortSignal,evaluate?:GuidedEvaluator,openEducation=false){
   const text=i.text.trim(), quote=i.evidence.trim()
   s.message=''
   if(s.complete)throw new Failure(409)
@@ -105,7 +105,7 @@ async function apply(s:State,i:Input,signal:AbortSignal,evaluate?:GuidedEvaluato
   s.attempts++;s.stageAttempts++
   const words=normalize(text).split(' ')
   if(s.stage==='prior'){
-    if(words.length<2 || !/(?:اعرف|اظن|اتذكر|اعتقد|ترتيب|صوره|صورة|بيان|مكان|مخاطب|عبارة|نص)/u.test(normalize(text))){s.message='اذكر فكرة أولية أو قل لا أعرف.';return}
+    if(words.length<2 || (!openEducation && !/(?:اعرف|اظن|اتذكر|اعتقد|ترتيب|صوره|صورة|بيان|مكان|مخاطب|عبارة|نص)/u.test(normalize(text)))){s.message='اذكر فكرة أولية أو قل لا أعرف.';return}
     s.notes.prior=text;advance(s,'observation');return
   }
   const publicText=passage(s)
@@ -154,7 +154,7 @@ async function apply(s:State,i:Input,signal:AbortSignal,evaluate?:GuidedEvaluato
 }
 
 // One authenticated local operator. Reset discards the object, including replay data.
-export function guidedSession(owner:string,mentor:Mentor,level:Level='foundation',syntheticAssessmentTransport?:CompletionTransport,inputGuard?:(mentor:Mentor,stage:string,input:Input)=>boolean,profile:'standard'|'local-trial'='standard'){
+export function guidedSession(owner:string,mentor:Mentor,level:Level='foundation',syntheticAssessmentTransport?:CompletionTransport,inputGuard?:(mentor:Mentor,stage:string,input:Input)=>boolean,profile:'standard'|'local-trial'='standard',openEducation=false){
   if(!owner || !Object.hasOwn(exercises,mentor) || !['foundation','advanced'].includes(level))throw new Failure(403)
   const e=exercises[mentor]
   const evaluate=syntheticAssessmentTransport?createGuidedEvaluator(syntheticAssessmentTransport,profile):undefined
@@ -175,7 +175,7 @@ export function guidedSession(owner:string,mentor:Mentor,level:Level='foundation
     busy=true
     try{
       const next=structuredClone(state)
-      await apply(next,input,signal,evaluate)
+      await apply(next,input,signal,evaluate,openEducation)
       signal.throwIfAborted()
       const event=next.hintsUsed>state.hintsUsed?'hint':next.stage==='feedback' && state.stage!==next.stage?'feedback':
         next.complete || next.completed.length>state.completed.length?'accepted':'clarification'

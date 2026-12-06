@@ -45,13 +45,14 @@ export function AssistantPreview() {
   const staging=localSession?.mode==='staging-mock'
   const dynamicMock=localSession?.mode==='dynamic-mock'||staging
   const delivery=localSession?.mode==='delivery-mock'
-  const hostedLive=localSession?.mode==='staging-groq'
+  const openEducation=localSession?.mode==='staging-education'
+  const hostedLive=localSession?.mode==='staging-groq'||openEducation
   const live=localSession?.mode==='protected-groq'||hostedLive
   const promptAllowed=delivery||live?allowedDeliveryPrompt:allowedLocalPrompt
-  const restricted=local && !dynamicMock
-  const localLabel=hostedLive?'اختبار حي محمي عبر الإنترنت · Groq':live?'اختبار حي محمي · Groq':delivery?'عرض محلي محمي · محاكاة متكاملة':staging?'محاكاة محمية عبر الإنترنت':dynamicMock?'محاكاة محلية ديناميكية':localSession?.mode==='groq'?'اختبار حي · Groq':'اختبار محلي · مزود محاكى'
+  const restricted=local && !dynamicMock && !openEducation
+  const localLabel=openEducation?'جليس · حوار أدبي حي تجريبي':hostedLive?'اختبار حي محمي عبر الإنترنت · Groq':live?'اختبار حي محمي · Groq':delivery?'عرض محلي محمي · محاكاة متكاملة':staging?'محاكاة محمية عبر الإنترنت':dynamicMock?'محاكاة محلية ديناميكية':localSession?.mode==='groq'?'اختبار حي · Groq':'اختبار محلي · مزود محاكى'
   const expression = mascotFor(pending ? 'sending' : last?.status === 'failed' ? 'provider_error' :
-    last?.status === 'accepted' && last.reply?.kind === 'explanation' ? 'accepted' :
+    last?.status === 'accepted' && (last.reply?.kind === 'explanation'||last.reply?.kind === 'model_explanation') ? 'accepted' :
     last?.reply?.kind==='clarification'?'clarification':'ready')
   const status = pending ? (local?'يسترجع المعرفة ويتحقق من الإجابة…':'يُحضّر الرد التجريبي…') : last?.status === 'failed' ? 'تعذّر إكمال الطلب.' :
     last?.status === 'cancelled' ? 'أُلغي الطلب.' : 'جاهز للتجربة.'
@@ -111,8 +112,9 @@ export function AssistantPreview() {
         </Link>
         <Link href="/library/" prefetch={false} className="secondary-button">مكتبة النصوص والمراجع</Link>
       </div>
-      <p className={styles.notice}><Icon name="shield" /> {local ? (localSession ? localLabel+(dynamicMock?' — المعرفة التجريبية محدودة بأمثلة معينة؛ ليست خدمة إعراب أو محادثة عامة.':' — تجربة بأسئلة اصطناعية محددة فقط.')+' للبالغين فقط. لا تدخل بيانات شخصية أو بيانات طلاب.' : 'جارٍ التحقق من جلسة الاختبار…') : 'معاينة محلية ببيانات اصطناعية وردود معدّة للاختبار. لا يوجد اتصال حي بالنموذج، ولا تُحفظ رسائلك أو تُرسل إلى خادم.'}</p>
-      {live && <p className={styles.notice}>تجربة حقيقية محدودة بأسئلة ثابتة ونصوص اصطناعية، دون حسابات أو حفظ دائم. قد تنتهي الميزانية قبل اكتمال المسارين. لا تُعد التشغيل أو المحاولة دون اعتماد جديد.</p>}
+      <p className={styles.notice}><Icon name="shield" /> {local ? (localSession ? localLabel+(openEducation?' — اكتب سؤالًا حرًا في اللغة والأدب. تُرسل الأمثلة غير الشخصية إلى Groq.':dynamicMock?' — المعرفة التجريبية محدودة بأمثلة معينة؛ ليست خدمة إعراب أو محادثة عامة.':' — تجربة بأسئلة اصطناعية محددة فقط.')+' للبالغين فقط. لا تدخل بيانات شخصية أو بيانات طلاب.' : 'جارٍ التحقق من جلسة الاختبار…') : 'معاينة محلية ببيانات اصطناعية وردود معدّة للاختبار. لا يوجد اتصال حي بالنموذج، ولا تُحفظ رسائلك أو تُرسل إلى خادم.'}</p>
+      {openEducation && <p className={styles.notice}>الشرح العام مولّد وقد يخطئ؛ المراجع في المكتبة للقراءة والتحقق وليست إسنادًا تلقائيًا. لا تستخدم بيانات طلاب أو معلومات شخصية.</p>}
+      {live && !openEducation && <p className={styles.notice}>تجربة حقيقية محدودة بأسئلة ثابتة ونصوص اصطناعية، دون حسابات أو حفظ دائم. قد تنتهي الميزانية قبل اكتمال المسارين. لا تُعد التشغيل أو المحاولة دون اعتماد جديد.</p>}
       {delivery && <p className={styles.notice}>هذه بروفة دون اتصال بخدمة Groq، بسقف 10 استدعاءات محاكية لكل تشغيل. أعد تشغيل البروفة من الطرفية قبل استعراض رحلة المجلس كاملة.</p>}
       {local && localError && <p role="alert" className={styles.notice}>تعذّر الوصول إلى جلسة الاختبار. أعد تحميل الصفحة، وسجّل الدخول مجددًا إذا انتهت صلاحية جلسة الاختبار عبر الإنترنت.</p>}
       {live?<LivePreviewExit/>:staging&&<form action="/__jalees/logout" method="post"><button className="secondary-button" type="submit">إنهاء الاختبار وتسجيل الخروج</button></form>}
@@ -128,7 +130,7 @@ export function AssistantPreview() {
           </div>
           <div className={styles.suggestions}>
             <h3>بدايات للتجربة</h3>
-            {(delivery||live?deliveryPrompts:staging?[...productHelpPrompts,...localPrompts,localFollowup]:local?[...localPrompts,localFollowup]:[...productHelpPrompts,...previewPrompts]).map(prompt => (
+            {(openEducation?['ما هي البلاغة؟','أعرب جملة أحمد يلعب في الحديقة','ما الفرق بين الفصاحة والبلاغة؟','وضح أكثر',...productHelpPrompts]:delivery||live?deliveryPrompts:staging?[...productHelpPrompts,...localPrompts,localFollowup]:local?[...localPrompts,localFollowup]:[...productHelpPrompts,...previewPrompts]).map(prompt => (
               <button key={prompt} type="button" disabled={!!pending || full || blocked} onClick={() => send(prompt)}>
                 <Icon name="sparkle" /><span>{prompt}</span><Icon name="arrow" />
               </button>
@@ -155,7 +157,7 @@ export function AssistantPreview() {
               <div className={styles.welcome}>
                 <span className={styles.welcomeIcon}><Icon name="sparkle" className="size-8" /></span>
                 <h2>أهلًا بك في جليس</h2>
-                <p>{live?'اختر سؤالًا اصطناعيًا من القائمة لتجربة المحادثة.':'اختر سؤالًا تجريبيًا أو اكتب رسالة لتستكشف تجربة المحادثة.'}</p>
+                <p>{openEducation?'اسأل بصياغتك عن اللغة العربية والأدب.':live?'اختر سؤالًا اصطناعيًا من القائمة لتجربة المحادثة.':'اختر سؤالًا تجريبيًا أو اكتب رسالة لتستكشف تجربة المحادثة.'}</p>
               </div>
             )}
             {turns.map(turn => (
@@ -171,6 +173,7 @@ export function AssistantPreview() {
                     {turn.status === 'pending' && <p className={styles.pending}>جارٍ تحضير الرد<span aria-hidden="true">…</span></p>}
                     {turn.status === 'accepted' && turn.reply && <>
                       <p>{turn.reply.text}</p>
+                      {turn.reply.kind==='model_explanation'&&<p className={styles.small}>شرح مولّد من النموذج · غير موثق بمصدر معتمد</p>}
                       {turn.reply.source && <details className={styles.source}>
                         <summary><Icon name="book" className="size-4" /> الشاهد التجريبي</summary>
                         <blockquote>{turn.reply.source.quote}</blockquote>
@@ -188,7 +191,7 @@ export function AssistantPreview() {
           </div>
           <form className={styles.composer} onSubmit={event => { event.preventDefault(); send(draft) }}>
             <label htmlFor="assistant-message">سؤالك الأدبي</label>
-            <textarea id="assistant-message" ref={composer} value={draft} readOnly={live} rows={3} maxLength={previewLimit}
+            <textarea id="assistant-message" ref={composer} value={draft} readOnly={live&&!openEducation} rows={3} maxLength={previewLimit}
               onChange={event => setDraft(event.target.value)}
               onKeyDown={event => {
                 if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
@@ -201,7 +204,7 @@ export function AssistantPreview() {
               {pending ? <button type="button" className="secondary-button" onClick={() => dispatch({ type: 'cancel' })}><Icon name="close" className="size-4" /> إيقاف</button>
                 : <button type="submit" className="primary-button" disabled={!draft.trim() || full || blocked || (restricted&&!promptAllowed(draft.trim()))}>إرسال <Icon name="arrow" className="size-4" /></button>}
             </div>
-            <p id="assistant-composer-note" className={styles.small}>{full ? 'ابدأ محادثة جديدة لمتابعة التجربة.' : local ? (unresolved?(live?'توقف عن المحاولة وراجع المشرف.':'أعد المحاولة أو ابدأ محادثة جديدة قبل إرسال سؤال آخر.'):dynamicMock?'اكتب سؤالًا اصطناعيًا فقط.':'اختر أحد الأسئلة الاصطناعية المحددة. لا تدخل بيانات شخصية.') : 'معاينة غير متصلة بالذكاء الاصطناعي · لا تدخل بيانات شخصية.'}</p>
+            <p id="assistant-composer-note" className={styles.small}>{full ? 'ابدأ محادثة جديدة لمتابعة التجربة.' : local ? (unresolved?(live?'توقف عن المحاولة وراجع المشرف.':'أعد المحاولة أو ابدأ محادثة جديدة قبل إرسال سؤال آخر.'):openEducation?'اكتب سؤالك بحرية ضمن اللغة والأدب، دون معلومات شخصية.':dynamicMock?'اكتب سؤالًا اصطناعيًا فقط.':'اختر أحد الأسئلة الاصطناعية المحددة. لا تدخل بيانات شخصية.') : 'معاينة غير متصلة بالذكاء الاصطناعي · لا تدخل بيانات شخصية.'}</p>
           </form>
         </section>
       </div>
