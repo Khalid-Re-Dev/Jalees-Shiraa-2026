@@ -1,5 +1,7 @@
 # AI-07B.4.1 — Provider feasibility research and conditional selection
 
+> **Superseding owner decision — 2026-12-06 (AI-07B.4.2R).** Continue with existing Groq / `qwen/qwen3.8-27b` as primary, conditional on account/free-tier/model/terms verification and synthetic evaluation. Cloudflare Workers AI / Gemma 4 is deferred contingency only; no account creation, implementation or automatic failover now. The Cloudflare-first research and preflight below are historical, not the active gate. See [Groq primary verification](AI-07B-GROQ-PREFLIGHT.md). No paid plan, live call or deployment authorized by provider selection alone.
+
 Research date: 2026-12-06. Baseline 0735f95 verified: Production QA 47615407581, Synthetic Provider QA 47615407598, 134 tests passed; no approved real knowledge. No provider account, API key, paid plan, external inference, cloud mutation or deployment in this phase. Findings are documentation-based, not an authenticated account or Yemen-network connectivity test.
 
 ## Decision
