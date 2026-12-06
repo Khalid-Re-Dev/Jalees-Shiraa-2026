@@ -258,3 +258,6 @@ Baseline a0cdeb1 CI 2/2. Added general synthetic-only intent planning, local soc
 
 ## Correction — normalized Arabic intent rules
 Candidate 498bf28 failed both CI workflows on the first river fixture: normalization folds ى to ي but intent patterns retained معنى. Align patterns with normalization; also explicitly return clarification for domain ties and use a distinct light-specific fixture response so its expansion is not identical. Added regressions; no test thresholds relaxed. New CI pending.
+
+## AI-07B.3 — structured assessment experiment
+Baseline 3182a9e CI 2/2, 127 tests. Added guided-evaluation.ts with exact task-bound labels, separately bound recheck for accept, bounded adapter, host-only stage changes and fixed feedback. Injected opt-in evaluation into guidedSession and protected Fastify test construction only; rejects accounts/durable repository, default legacy engine unchanged. Six synthetic regression tests cover mentors/levels, labels, evidence, repeat, recheck, cancellation and failed checkpoint callback. No semantic accuracy claim, no approved knowledge, no external provider/DB/deployment/dependency changes. CI pending. See docs/AI-07B-GUIDED-ASSESSMENT.md.

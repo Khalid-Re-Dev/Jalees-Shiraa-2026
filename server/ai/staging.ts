@@ -11,6 +11,7 @@ import { loadIndex } from './retrieval.ts'
 import { createPipeline, Failure, session } from './pipeline.ts'
 import { syntheticConversationProvider } from './conversation.ts'
 import { createProviderAdapter } from './provider-adapter.ts'
+import type { CompletionTransport } from './provider-adapter.ts'
 import { makeGuidedState, registerScopedGuidedMajlis } from './guided-routes.ts'
 import { readStagingConfig } from './staging-config.ts'
 import { createIdentityProvider, readIdentityConfig, IdentityFailure } from './identity.ts'
@@ -36,7 +37,7 @@ const makeState=(owner:string)=>session(owner,'pilot',0,{mode:'general',domain:'
 type Rate={until:number;count:number}
 type Access={owner:string;epoch:string;expires:number;state:ReturnType<typeof makeState>;
   guided:ReturnType<typeof makeGuidedState>;abort:AbortController;rate:Rate;identity?:IdentityGrant;checkpoint?:Checkpoint;busy?:boolean;openUncertain?:boolean}
-type Options={config:ReturnType<typeof readStagingConfig>;root:string;index:ReturnType<typeof loadIndex>;clock?:()=>number;identityProvider?:IdentityProvider;checkpointRepository?:CheckpointRepository}
+type Options={config:ReturnType<typeof readStagingConfig>;root:string;index:ReturnType<typeof loadIndex>;clock?:()=>number;identityProvider?:IdentityProvider;checkpointRepository?:CheckpointRepository;syntheticAssessmentTransport?:CompletionTransport}
 type Message={epoch:string;id:string;revision:number;text:string}
 
 const accessPage=(active:boolean,identityMode:boolean,persistent:boolean)=>'<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>جليس — اختبار محمي</title><style>body{font-family:system-ui,sans-serif;background:#f8eee2;color:#06333d;max-width:32rem;margin:4rem auto;padding:1rem;line-height:1.7}input,button{font:inherit;margin:.5rem 0}input[type=password]{width:100%;box-sizing:border-box;padding:.5rem}button{padding:.5rem 1rem}a{color:inherit}</style><main><h1>جليس — بيئة اختبار محمية</h1><p>للمختبرين البالغين المصرح لهم فقط. جميع الإجابات والتمارين اصطناعية. لا تدخل بيانات شخصية أو بيانات طلاب. الجلسة الحوارية مؤقتة وتنتهي خلال ساعتين كحد أقصى أو عند إعادة تشغيل الخدمة.</p>'+
@@ -45,7 +46,8 @@ const accessPage=(active:boolean,identityMode:boolean,persistent:boolean)=>'<!do
   '<form method="post" action="/__jalees/login"><label for="secret">رمز الدخول</label><input id="secret" name="secret" type="password" autocomplete="off" maxlength="64" required>'+ (identityMode?'<p><label for="email">بريد حساب الاختبار</label><input id="email" name="email" type="email" autocomplete="username" maxlength="254" required></p><p><label for="password">كلمة مرور الحساب</label><input id="password" name="password" type="password" autocomplete="current-password" maxlength="256" required></p>':'')+'<label><input type="checkbox" name="adult" value="yes" required> أؤكد أنني بالغ وسأستخدم بيانات اصطناعية فقط.</label><p><button type="submit">دخول</button></p></form>')+'</main></html>'
 
 /** Dedicated protected synthetic staging boundary; never launches the loopback QA app. */
-export async function stagingApp({config,root:directory,index,clock=Date.now,identityProvider,checkpointRepository}:Options){
+export async function stagingApp({config,root:directory,index,clock=Date.now,identityProvider,checkpointRepository,syntheticAssessmentTransport}:Options){
+  if(syntheticAssessmentTransport&&(identityProvider||checkpointRepository))throw Error('Assessment experiment cannot use accounts or durable storage')
   if(checkpointRepository && !identityProvider)throw Error('Persistent progress requires verified test identity')
   if(!index.syntheticOnly || config.accessDigest.length!==32)throw Error('Invalid protected staging inputs')
   const root=await realpath(directory)
@@ -226,7 +228,7 @@ export async function stagingApp({config,root:directory,index,clock=Date.now,ide
     const value=authorize(req)
     return {owner:value.owner,epoch:value.epoch,guided:value.guided,signal:value.abort.signal,verifyDelivery:()=>verifyAccess(req,value),
       persistence:checkpointRepository&&value.identity?{repository:checkpointRepository,actor:value.identity.identity,verify:()=>verifyAccess(req,value)}:undefined}
-  })
+  },syntheticAssessmentTransport)
   // Archived progress only; no transcript or reconstruction of evaluator state.
   if(checkpointRepository){
     const refSchema={type:'string',pattern:'^[0-9a-fA-F-]{36}$'}

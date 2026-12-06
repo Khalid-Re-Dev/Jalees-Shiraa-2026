@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import type { FastifyInstance, FastifyRequest } from 'fastify'
 import { guidedSession, exercises } from './guided-majlis.ts'
 import type { Mentor, Input } from './guided-majlis.ts'
+import type { CompletionTransport } from './provider-adapter.ts'
 import { Failure } from './pipeline.ts'
 import { durableTurn, guardedOpen } from './checkpoint-repository.ts'
 import type { Checkpoint, CheckpointRepository } from './checkpoint-repository.ts'
@@ -19,7 +20,7 @@ export function registerGuidedMajlis(app:FastifyInstance,authorize:(req:FastifyR
   registerScopedGuidedMajlis(app,req=>{authorize(req);return {owner,epoch:epoch(),guided}})
 }
 
-export function registerScopedGuidedMajlis(app:FastifyInstance,resolveScope:(req:FastifyRequest)=>GuidedScope){
+export function registerScopedGuidedMajlis(app:FastifyInstance,resolveScope:(req:FastifyRequest)=>GuidedScope,syntheticAssessmentTransport?:CompletionTransport){
   const prefix='/__jalees/majlis'
   const token={type:'string',minLength:1,maxLength:80}
   const revision={type:'integer',minimum:0}
@@ -35,7 +36,8 @@ export function registerScopedGuidedMajlis(app:FastifyInstance,resolveScope:(req
   app.post<{Body:{epoch:string;mentor:Mentor;level?:'foundation'|'advanced'}}>(prefix+'/start',{schema:{body:{type:'object',additionalProperties:false,required:['epoch','mentor'],properties:{epoch:token,mentor:{enum:Object.keys(exercises)},level:{enum:['foundation','advanced']}}}}},async req=>{
     const {guided,owner,persistence,signal}=check(req,req.body.epoch)
     if(guided.session || guided.busy || guided.openUncertain)throw new Failure(409)
-    const next=guidedSession(owner,req.body.mentor,req.body.level)
+    if(syntheticAssessmentTransport&&persistence)throw new Failure(403)
+    const next=guidedSession(owner,req.body.mentor,req.body.level,syntheticAssessmentTransport)
     if(persistence){
       guided.busy=true
       try{

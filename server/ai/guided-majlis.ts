@@ -5,6 +5,9 @@ import { mockProvider } from './providers.ts'
 import { cost, digest, terms } from './retrieval.ts'
 import { Failure } from './pipeline.ts'
 import type { Projection } from './checkpoint-repository.ts'
+import { createGuidedEvaluator,assessmentFeedback } from './guided-evaluation.ts'
+import type { GuidedEvaluator,AssessmentStage } from './guided-evaluation.ts'
+import type { CompletionTransport } from './provider-adapter.ts'
 
 export const exercises = {
   'al-jurjani': {synthetic:true,mode:'majlis',hint:'قارن موضع عبارة المكان في الجملتين، ثم سمّ ما لفت انتباهك.',id:'qa-order',lesson:'arrangement',objective:'بيان أثر تقديم المكان في النظم',opening:'سنقارن ترتيب عبارتين.',observation:'أي عبارة مكانية تغيّر موضعها؟',analysis:'كيف يؤثر تقديم المكان في قراءتك؟',text:'وقف الطفل عند النافذة. عند النافذة وقف الطفل.'},
@@ -48,7 +51,25 @@ function advance(s:State,next:Stage){
 }
 const uncertain=(t:string)=>/^(?:لا اعرف|لست متاكدا|لا ادري|لم افهم)$/.test(normalize(t))
 const connects=(t:string)=>/(?:لان|يدل|يوحي|يبرز|يبين|يساعد|يربط|يجعل|يظهر|يوضح|يشير|يلفت)/u.test(normalize(t))
-async function apply(s:State,i:Input,signal:AbortSignal){
+async function assessReading(s:State,text:string,quote:string,publicText:string,signal:AbortSignal,evaluate:GuidedEvaluator){
+  const stage=s.stage as AssessmentStage
+  const n=normalize(text)
+  const readingStages=['analysis','scaffold','inference','feedback'] as const
+  if(stage!=='observation'&&(!n||readingStages.some(k=>s.notes[k]!==undefined&&normalize(s.notes[k]!)===n)||
+    (stage!=='reflection'&&normalize(publicText).includes(n)))){
+    s.message='عبّر عن فكرتك بصياغة جديدة تتجاوز نقل الشاهد أو تكرار الإجابة السابقة.'
+    if(stage==='analysis'&&s.stageAttempts>1)s.stage='scaffold'
+    return false
+  }
+  const verdict=await evaluate({mentor:s.mentor,exercise:s.exercise,stage,level:s.level,
+    passage:publicText,objective:s.objective,question:question(s),response:text,evidence:stage==='reflection'?'':quote,
+    previousReading:s.notes.scaffold??s.notes.analysis??'',previousInference:s.notes.inference??''},signal)
+  if(verdict==='accept')return true
+  s.message=assessmentFeedback(verdict)
+  if(stage==='analysis'&&s.stageAttempts>1)s.stage='scaffold'
+  return false
+}
+async function apply(s:State,i:Input,signal:AbortSignal,evaluate?:GuidedEvaluator){
   const text=i.text.trim(), quote=i.evidence.trim()
   s.message=''
   if(s.complete)throw new Failure(409)
@@ -66,7 +87,14 @@ async function apply(s:State,i:Input,signal:AbortSignal){
     if(s.stage==='analysis'){s.stage='scaffold';s.stageAttempts=0}
     s.hintLevel++;s.hintsUsed++
     const source={id:s.exercise,text:passage(s)}
-    if(source.text && s.hintLevel===1){
+    if(evaluate){
+      const first={
+        'al-jurjani':'ابدأ بمقارنة موضع العبارة المشتركة في الجملتين.',
+        'al-jahiz':'تأمل التفاصيل التي يمكن للزائر استخدامها عند اتباع الإرشاد.',
+        'ibn-tabataba':'قارن حالة المشهد قبل عبور القارب وبعده.'
+      }
+      s.message=!source.text?'ابدأ بذكر ما تعرفه عن موضوع التمرين.':s.hintLevel===1?first[s.mentor]:exercises[s.mentor].hint
+    }else if(source.text && s.hintLevel===1){
       const result=await mockProvider([{role:'user',content:JSON.stringify({})},{role:'user',content:JSON.stringify({sources:[source],kind:'hint',hintLevel:1})}],128,signal)
       const draft=JSON.parse(result.content)
       if(draft.source!==source.id||draft.quote!==source.text||typeof draft.hint!=='string'||!policyAllows(scope(s.mentor),draft.hint))throw new Failure(502)
@@ -83,12 +111,17 @@ async function apply(s:State,i:Input,signal:AbortSignal){
   const publicText=passage(s)
   if(!publicText){s.message='لا يوجد نص متاح لهذه المرحلة.';return}
   if(s.stage==='reflection'){
-    if(words.length<3 || !/شاهد|دليل|عبار|نص|اقارن|اربط/.test(normalize(text))){s.message='سمّ خطوة قراءة محددة.';return}
+    if(evaluate){
+      if(!await assessReading(s,text,'',publicText,signal,evaluate))return
+    }else if(words.length<3 || !/شاهد|دليل|عبار|نص|اقارن|اربط/.test(normalize(text))){s.message='سمّ خطوة قراءة محددة.';return}
     s.notes.reflection=text;s.completed.push(s.stage);s.complete=true;return
   }
   if(!quote || !(' '+normalize(publicText)+' ').includes(' '+normalize(quote)+' ') || !publicText.includes(quote) || normalize(quote).length<3){
     s.message=quote?'لم أجد هذا الشاهد بصيغته في النص.':'اختر شاهدًا حرفيًا من النص.';return
   }
+  if(evaluate){
+    if(!await assessReading(s,text,quote,publicText,signal,evaluate))return
+  }else{
   const cited=new Set(terms(quote))
   const response=terms(text)
   const anchor=response.some(word=>cited.has(word))
@@ -108,6 +141,7 @@ async function apply(s:State,i:Input,signal:AbortSignal){
     if(s.stage==='analysis' && s.stageAttempts>1)s.stage='scaffold'
     return
   }
+  }
   if(!s.evidence.includes(quote))s.evidence.push(quote)
   s.notes[s.stage]=text || quote
   if(s.stage==='observation')advance(s,'analysis')
@@ -120,9 +154,10 @@ async function apply(s:State,i:Input,signal:AbortSignal){
 }
 
 // One authenticated local operator. Reset discards the object, including replay data.
-export function guidedSession(owner:string,mentor:Mentor,level:Level='foundation'){
+export function guidedSession(owner:string,mentor:Mentor,level:Level='foundation',syntheticAssessmentTransport?:CompletionTransport){
   if(!owner || !Object.hasOwn(exercises,mentor) || !['foundation','advanced'].includes(level))throw new Failure(403)
   const e=exercises[mentor]
+  const evaluate=syntheticAssessmentTransport?createGuidedEvaluator(syntheticAssessmentTransport):undefined
   let state:State={owner,mentor,session:randomUUID(),exercise:e.id,lesson:e.lesson,level,objective:e.objective,
     stage:'rapport',revision:0,attempts:0,stageAttempts:0,hintLevel:0,hintsUsed:0,complete:false,transcript:[],completed:[],evidence:[],notes:{},message:''}
   let last:{id:string;hash:string}|undefined
@@ -139,7 +174,7 @@ export function guidedSession(owner:string,mentor:Mentor,level:Level='foundation
     busy=true
     try{
       const next=structuredClone(state)
-      await apply(next,input,signal)
+      await apply(next,input,signal,evaluate)
       signal.throwIfAborted()
       const event=next.hintsUsed>state.hintsUsed?'hint':next.stage==='feedback' && state.stage!==next.stage?'feedback':
         next.complete || next.completed.length>state.completed.length?'accepted':'clarification'

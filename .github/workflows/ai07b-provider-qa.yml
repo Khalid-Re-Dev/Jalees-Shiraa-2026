@@ -18,6 +18,6 @@ jobs:
       - uses: pnpm/action-setup@v4
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
-      - run: node --experimental-strip-types --test tests/ai-provider-adapter.test.mjs tests/ai-conversation.test.mjs
+      - run: node --experimental-strip-types --test tests/ai-provider-adapter.test.mjs tests/ai-conversation.test.mjs tests/ai-guided-assessment.test.mjs
       - run: pnpm knowledge:audit
       - run: pnpm knowledge:evaluate
