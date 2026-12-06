@@ -22,12 +22,14 @@ export const localPrompts = [
 ] as const
 export const localFollowup = 'وضح أكثر'
 export const allowedLocalPrompt = (text:string) => [...localPrompts,localFollowup].some(p=>p===text)
-export type LocalSession = { epoch:string; revision:number; mode:'mock'|'dynamic-mock'|'groq'|'staging-mock'; progressAvailable?:true; openUncertain?:true }
+export const deliveryPrompts = [...localPrompts,localFollowup,'حضر الطالب','مرحبا','شكرا'] as const
+export const allowedDeliveryPrompt = (text:string) => deliveryPrompts.some(p=>p===text)
+export type LocalSession = { epoch:string; revision:number; mode:'mock'|'dynamic-mock'|'groq'|'staging-mock'|'delivery-mock'; progressAvailable?:true; openUncertain?:true }
 const object=(value:unknown):value is Record<string,unknown>=>!!value && typeof value==='object' && !Array.isArray(value)
 export function decodeSession(value:unknown):LocalSession {
   if(!object(value) || typeof value.epoch!=='string' || !/^[a-f0-9]{32}$/.test(value.epoch) ||
      typeof value.revision!=='number' || !Number.isSafeInteger(value.revision) || value.revision<0 ||
-     (value.mode!=='mock' && value.mode!=='dynamic-mock' && value.mode!=='groq' && value.mode!=='staging-mock')) throw Error('Invalid local session')
+     (value.mode!=='mock' && value.mode!=='dynamic-mock' && value.mode!=='groq' && value.mode!=='staging-mock' && value.mode!=='delivery-mock')) throw Error('Invalid local session')
   return {epoch:value.epoch,revision:value.revision,mode:value.mode,...(value.mode==='staging-mock'&&value.progressAvailable===true?{progressAvailable:true as const}:{}),...(value.mode==='staging-mock'&&value.openUncertain===true?{openUncertain:true as const}:{})}
 }
 export function decodeLocalReply(value:unknown,revision:number):PreviewReply {
