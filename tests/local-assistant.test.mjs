@@ -220,5 +220,7 @@ test('product help and unsupported grammar continuation give visible bounded rep
   await ask('كيف أبدأ مجلسًا؟','social',/اختر جليسك/)
   await ask('أعرب الفاعل','clarification',/حضر الطالب/)
   await ask('أحمد يلعب في الحديقة','insufficient_knowledge',/لا تدعم إعراب جمل جديدة/)
+  await ask('ما جذر كلمة مكتوب؟','explanation',/كتب/)
+  await ask('أعرب الفاعل','clarification',/حضر الطالب/)
   await ask('حضر الطالب','explanation',/الطالب/)
 })

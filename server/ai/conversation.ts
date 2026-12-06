@@ -41,10 +41,10 @@ export function planGeneralConversation(state:State,text:string):ConversationPla
   }
   if((state.pendingClarification==='grammar-sentence'||/^(?:اعرب|اعراب)/.test(n))&&sentence.test(n))
     return {kind:'search',domain:'grammar',query:'الفاعل'}
-  if(state.pendingClarification==='grammar-sentence' || /^(?:اعرب|اعراب)(?: |$)/.test(n))
-    return local('insufficient_knowledge','وصلت الجملة، لكن هذه النسخة التجريبية لا تدعم إعراب جمل جديدة. لن أعطيك إعرابًا غير متحقق منه. يمكنك تجربة «حضر الطالب» لدراسة الفاعل في المثال المتاح.',false,'grammar-sentence')
   const match=supported.find(s=>s.pattern.test(n))
   if(match)return {kind:'search',domain:match.domain}
+  if(state.pendingClarification==='grammar-sentence' || /^(?:اعرب|اعراب)(?: |$)/.test(n))
+    return local('insufficient_knowledge','وصلت الجملة، لكن هذه النسخة التجريبية لا تدعم إعراب جمل جديدة. لن أعطيك إعرابًا غير متحقق منه. يمكنك تجربة «حضر الطالب» لدراسة الفاعل في المثال المتاح.',false,'grammar-sentence')
   if(routeGeneral(text)===null)return local('clarification','هل تقصد جانبًا نحويًا أم بلاغيًا؟ حدد المفهوم الذي تريد مناقشته.')
   return unavailable()
 }
