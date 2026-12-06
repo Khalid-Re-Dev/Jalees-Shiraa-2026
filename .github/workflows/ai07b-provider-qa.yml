@@ -1,0 +1,23 @@
+name: AI-07B Synthetic Provider QA
+on:
+  push:
+    branches: [feat/ai-07b-provider-architecture]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  synthetic:
+    if: github.ref == 'refs/heads/feat/ai-07b-provider-architecture'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+      - uses: pnpm/action-setup@v4
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: node --experimental-strip-types --test tests/ai-provider-adapter.test.mjs
+      - run: pnpm knowledge:audit
+      - run: pnpm knowledge:evaluate
