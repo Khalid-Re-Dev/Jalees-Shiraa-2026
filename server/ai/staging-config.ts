@@ -15,7 +15,7 @@ export function readStagingConfig(env: NodeJS.ProcessEnv) {
 
 /** Network settings only; callers must first validate their distinct execution mode. */
 export function readStagingNetworkConfig(env:NodeJS.ProcessEnv){
-  const invalid=()=>{throw Error('Invalid protected staging network configuration')}
+  const invalid=()=>{throw Error('Invalid protected staging configuration')}
   const origin = env.JALEES_STAGING_ORIGIN ?? ''
   if (!/^https:\/\/[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.onrender\.com$/.test(origin) ||
       origin === 'https://jalees-shiraa-2026.onrender.com' ||

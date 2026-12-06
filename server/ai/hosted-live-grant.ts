@@ -35,7 +35,7 @@ export type HostedLiveGate=ReturnType<typeof createHostedLiveGate>
 export function createHostedLiveGate({origin,serviceId,publicKey,transport,clock=Date.now}:{
   origin:string;serviceId:string;publicKey:KeyObject;transport:Provider;clock?:()=>number
 }){
-  if(publicKey.asymmetricKeyType!=='ed25519'||!/^https:\/\/[a-z0-9-]+\.onrender\.com$/.test(origin)||
+  if(publicKey.type!=='public'||publicKey.asymmetricKeyType!=='ed25519'||!/^https:\/\/[a-z0-9-]+\.onrender\.com$/.test(origin)||
     !/^srv-[a-z0-9]+$/.test(serviceId))throw Error('Invalid hosted live gate')
   const boot=randomBytes(32).toString('hex')
   let consumed=false,owner:string|undefined,runtime:LivePreviewRuntime|undefined
