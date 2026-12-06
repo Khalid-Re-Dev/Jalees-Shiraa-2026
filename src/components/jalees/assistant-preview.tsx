@@ -2,6 +2,7 @@
 
 import Link from 'next/link'
 import { useEffect, useReducer, useRef, useState, useSyncExternalStore } from 'react'
+import { productHelpPrompts } from '@/lib/jalees/product-help'
 import { Mascot } from './mascot'
 import { LivePreviewExit } from './live-preview-exit'
 import { ProgressArchive } from './progress-archive'
@@ -108,7 +109,7 @@ export function AssistantPreview() {
           <Icon name="book" /> اختر جليسك
         </Link>
       </div>
-      <p className={styles.notice}><Icon name="shield" /> {local ? (localSession ? localLabel+(dynamicMock?' — اكتب سؤالًا اصطناعيًا من إنشائك. الإجابات محاكاة للاختبار.':' — تجربة بأسئلة اصطناعية محددة فقط.')+' للبالغين فقط. لا تدخل بيانات شخصية أو بيانات طلاب.' : 'جارٍ التحقق من جلسة الاختبار…') : 'معاينة محلية ببيانات اصطناعية وردود معدّة للاختبار. لا يوجد اتصال حي بالنموذج، ولا تُحفظ رسائلك أو تُرسل إلى خادم.'}</p>
+      <p className={styles.notice}><Icon name="shield" /> {local ? (localSession ? localLabel+(dynamicMock?' — المعرفة التجريبية محدودة بأمثلة معينة؛ ليست خدمة إعراب أو محادثة عامة.':' — تجربة بأسئلة اصطناعية محددة فقط.')+' للبالغين فقط. لا تدخل بيانات شخصية أو بيانات طلاب.' : 'جارٍ التحقق من جلسة الاختبار…') : 'معاينة محلية ببيانات اصطناعية وردود معدّة للاختبار. لا يوجد اتصال حي بالنموذج، ولا تُحفظ رسائلك أو تُرسل إلى خادم.'}</p>
       {live && <p className={styles.notice}>تجربة حقيقية محدودة بأسئلة ثابتة ونصوص اصطناعية، دون حسابات أو حفظ دائم. قد تنتهي الميزانية قبل اكتمال المسارين. لا تُعد التشغيل أو المحاولة دون اعتماد جديد.</p>}
       {delivery && <p className={styles.notice}>هذه بروفة دون اتصال بخدمة Groq، بسقف 10 استدعاءات محاكية لكل تشغيل. أعد تشغيل البروفة من الطرفية قبل استعراض رحلة المجلس كاملة.</p>}
       {local && localError && <p role="alert" className={styles.notice}>تعذّر الوصول إلى جلسة الاختبار. أعد تحميل الصفحة، وسجّل الدخول مجددًا إذا انتهت صلاحية جلسة الاختبار عبر الإنترنت.</p>}
@@ -125,7 +126,7 @@ export function AssistantPreview() {
           </div>
           <div className={styles.suggestions}>
             <h3>بدايات للتجربة</h3>
-            {(delivery||live?deliveryPrompts:local?[...localPrompts,localFollowup]:previewPrompts).map(prompt => (
+            {(delivery||live?deliveryPrompts:dynamicMock?[...productHelpPrompts,...localPrompts,localFollowup]:local?[...localPrompts,localFollowup]:[...productHelpPrompts,...previewPrompts]).map(prompt => (
               <button key={prompt} type="button" disabled={!!pending || full || blocked} onClick={() => send(prompt)}>
                 <Icon name="sparkle" /><span>{prompt}</span><Icon name="arrow" />
               </button>
@@ -134,7 +135,7 @@ export function AssistantPreview() {
               <Icon name="shield" /><span>اختبار تعذّر الخدمة</span><Icon name="arrow" />
             </button>}
           </div>
-          <p className={styles.small}>{dynamicMock?'يمكنك اختيار مثال أو كتابة سؤالك الاصطناعي.':local?'المعرفة اصطناعية وليست موسوعة علمية معتمدة. اختر سؤالاً من القائمة.':'هذه المساحة للمراجعة البصرية فقط. المعرفة العلمية والسياسات الجديدة ما زالت قيد الاعتماد.'}</p>
+          <p className={styles.small}>{dynamicMock?'اختر مثالًا أو اسأل عن المنصة. لا تدعم المحاكاة كل الأسئلة اللغوية الجديدة.':local?'المعرفة اصطناعية وليست موسوعة علمية معتمدة. اختر سؤالاً من القائمة.':'هذه المساحة للمراجعة البصرية فقط. المعرفة العلمية والسياسات الجديدة ما زالت قيد الاعتماد.'}</p>
         </aside>
         <section className={styles.chat} aria-label="المحادثة التجريبية">
           <header className={styles.chatHeader}>

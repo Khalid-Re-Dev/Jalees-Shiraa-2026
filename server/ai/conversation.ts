@@ -1,3 +1,4 @@
+import { productHelp } from '../../src/lib/jalees/product-help.ts'
 import { normalize } from '../../src/lib/jalees/education.ts'
 import { isDomain,routeGeneral } from './context.ts'
 import type { Domain } from './context.ts'
@@ -28,7 +29,9 @@ export function planGeneralConversation(state:State,text:string):ConversationPla
   const n=normalized(text)
   if(greeting.test(n))return local('social','أهلًا بك في جليس! ما السؤال الأدبي أو اللغوي الذي تود مناقشته؟',true,state.pendingClarification)
   if(thanks.test(n))return local('social','على الرحب والسعة. يمكننا مواصلة القراءة متى شئت.',true,state.pendingClarification)
-  if(bareParse.test(n))return local('clarification','أرسل الجملة التي تريد إعرابها حتى نحدد موقع الكلمة فيها.',false,'grammar-sentence')
+  const help=productHelp(text)
+  if(help)return local('social',help,true,state.pendingClarification)
+  if(bareParse.test(n))return local('clarification','في هذه النسخة التجريبية يمكننا مناقشة المثال «حضر الطالب». هل ترغب في إعراب الفاعل في هذا المثال؟ اكتب الجملة نفسها.',false,'grammar-sentence')
   if(isFollowup(text)){
     if(state.pendingClarification==='grammar-sentence')return local('clarification','ما الجملة التي تريد إعرابها؟',false,'grammar-sentence')
     const prior=state.history.at(-1)
@@ -38,6 +41,8 @@ export function planGeneralConversation(state:State,text:string):ConversationPla
   }
   if((state.pendingClarification==='grammar-sentence'||/^(?:اعرب|اعراب)/.test(n))&&sentence.test(n))
     return {kind:'search',domain:'grammar',query:'الفاعل'}
+  if(state.pendingClarification==='grammar-sentence' || /^(?:اعرب|اعراب)(?: |$)/.test(n))
+    return local('insufficient_knowledge','وصلت الجملة، لكن هذه النسخة التجريبية لا تدعم إعراب جمل جديدة. لن أعطيك إعرابًا غير متحقق منه. يمكنك تجربة «حضر الطالب» لدراسة الفاعل في المثال المتاح.',false,'grammar-sentence')
   const match=supported.find(s=>s.pattern.test(n))
   if(match)return {kind:'search',domain:match.domain}
   if(routeGeneral(text)===null)return local('clarification','هل تقصد جانبًا نحويًا أم بلاغيًا؟ حدد المفهوم الذي تريد مناقشته.')

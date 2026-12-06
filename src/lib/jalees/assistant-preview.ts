@@ -1,4 +1,5 @@
 // Local visual QA transport only. No network, credentials or model calls.
+import { productHelp } from './product-help.ts'
 export const previewPrompts = [
   'ما الذي توحي به حركة النهر في هذا المشهد؟',
   'ما معنى ضوء الصباح في النص؟',
@@ -33,6 +34,8 @@ export function previewResponse(prompt: string, attempt: number): PreviewReply |
     kind: 'insufficient_knowledge',
     text: 'نجحت إعادة المحاولة التجريبية. لم يُرسل طلب إلى أي مزود ذكاء اصطناعي.',
   }
+  const help=productHelp(prompt)
+  if(help)return {kind:'social',text:help}
   const index = previewPrompts.findIndex(p => p === prompt.trim())
   if (index < 0) return {
     kind: 'insufficient_knowledge',
