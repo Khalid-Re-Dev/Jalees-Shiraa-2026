@@ -17,3 +17,6 @@ Existing corpus: eight candidate reference records, 24 unapproved authored draft
 3. Review rubric alternatives, counterexamples, evidence sufficiency, hint progression and level appropriateness with human subject expert; keep answers/rubrics outside learner-facing retrieval. Add independent held-out cases.
 4. Measure retrieval and response quality separately. Approval count remains zero until human signoff. No production index export, live model or public release in this step.
 5. AI-07B only after accepted knowledge package and separate provider/cost/security review. Existing mock repetition and lexical acceptance are known defects, not solved by this commit.
+
+## AI-07A.2 — source research
+AI-07A.1 0f36f6e passed Editorial QA 47609769688 and Production QA 47609769643. Research report covers all eight candidate records: three directly inspected texts and five locators, one publisher bibliography, four search-only candidates; two publisher public-domain statements recorded. No candidate promotion, historical quote ingestion or runtime change. Original inaccessible sources and edition/rights review gaps recorded explicitly. See docs/AI-07A-SOURCE-RESEARCH.md and knowledge/evaluation/source-research.json. New regression and CI pending; human approval remains required.

@@ -223,3 +223,6 @@ Operator explicitly approved removal of the single preexisting synthetic A gener
 
 ## AI-07A.1 — isolated editorial kickoff
 Hosted Al-Jahiz foundation completion independently verified (completed/reflection, 15 revision, 11 attempts, 2 hints). Existing synthetic progress retained. Baseline ae976e5 all three CI groups passed. Added three offline draft mentor rubrics and six observed UX review cases, structural tests and branch-only editorial QA. 24 existing draft entries, eight candidate references, zero approved. Source review and educational signoff pending; no new runtime or deployment. See AI-07A-KNOWLEDGE-PLAN.md. CI pending.
+
+## AI-07A.2 — source research
+AI-07A.1 0f36f6e passed Editorial QA 47609769688 and Production QA 47609769643. Research report covers all eight candidate records: three directly inspected texts and five locators, one publisher bibliography, four search-only candidates; two publisher public-domain statements recorded. No candidate promotion, historical quote ingestion or runtime change. Original inaccessible sources and edition/rights review gaps recorded explicitly. See docs/AI-07A-SOURCE-RESEARCH.md and knowledge/evaluation/source-research.json. New regression and CI pending; human approval remains required.

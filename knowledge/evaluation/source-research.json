@@ -1,0 +1,137 @@
+{
+  "schemaVersion": 1,
+  "status": "research-only",
+  "reviewDate": "2026-12-06",
+  "notice": "Preliminary source research, not source clearance or human educational approval. No historical quotations exported. All locators are tied to the listed digital edition; no silent edition substitution.",
+  "sources": [
+    {
+      "sourceId": "nahw-wadih",
+      "registeredUrl": "https://turath.io/book/1008344",
+      "access": "search-metadata-only",
+      "edition": null,
+      "editionUrl": "https://turath.io/book/1008344",
+      "rights": "pending",
+      "rightsUrl": null,
+      "locators": [],
+      "limits": "نتيجة الفهرس تؤكد العنوان والمؤلفين وتصف النص بأنه مستخرج آليًا؛ تعذر فتح النسخة، فلا تعتمد OCR أو صفحات دون مقابلة الصور.",
+      "approved": false
+    },
+    {
+      "sourceId": "shadha-al-arf",
+      "registeredUrl": "https://turath.io/book/11243",
+      "access": "search-metadata-only",
+      "edition": null,
+      "editionUrl": "https://turath.io/book/11243",
+      "rights": "pending",
+      "rightsUrl": null,
+      "locators": [],
+      "limits": "ظهرت نتائج البحث وفهرس أبواب الصرف؛ تعذر فتح الرابط مباشرة. لم تتحقق الطبعة أو المواضع.",
+      "approved": false
+    },
+    {
+      "sourceId": "balagha-wadiha",
+      "registeredUrl": "https://www.daralsamman.com/book/51",
+      "access": "bibliography-inspected",
+      "edition": "دار السمان، تحقيق أنس أحمد العمر، الطبعة الثانية، طباعة 2024، ISBN 978-625-99402-8-1",
+      "editionUrl": "https://www.daralsamman.com/book/51",
+      "rights": "pending",
+      "rightsUrl": null,
+      "locators": [],
+      "limits": "صفحة الناشر تثبت بيانات الكتاب لا نص التعريفات أو مواضعها. لا إذن باستنساخ الطبعة الحديثة.",
+      "approved": false
+    },
+    {
+      "sourceId": "mizan-al-dhahab",
+      "registeredUrl": "https://www.safahat.org/books/50259706/",
+      "access": "text-inspected",
+      "edition": "نسخة هنداوي الرقمية 2016",
+      "editionUrl": "https://www.safahat.org/books/50259706/",
+      "rights": "publisher-public-domain-statement",
+      "rightsUrl": "https://www.safahat.org/books/50259706/",
+      "locators": [
+        {
+          "id": "prosody",
+          "locator": "الباب الأول، الفصل الأول، المقدمة الأولى في أركان علم العروض",
+          "url": "https://www.safahat.org/books/50259706/1.1/",
+          "finding": "يبنى الوزن على تتابعات الحركات والسكنات والتفاعيل."
+        },
+        {
+          "id": "rhyme-letters",
+          "locator": "الباب الثاني، في حروف القافية الستة، المبحثان 1 و2",
+          "url": "https://www.safahat.org/books/50259706/2.1/",
+          "finding": "الروي محور نسبة القصيدة، والوصل قد يأتي بعده؛ فلا يلزم أن يكون الروي آخر حرف منطوق."
+        }
+      ],
+      "limits": "تصريح الناشر يتعلق بالنص. يحتاج ضبط أمثلة القافية والاستثناءات إلى مراجعة متخصص؛ لا تستخدم صياغة مطلقة من موضع واحد.",
+      "approved": false
+    },
+    {
+      "sourceId": "dalail-al-ijaz",
+      "registeredUrl": "https://sites.dlib.nyu.edu/viewer/books/auc_aco000865/display?lang=ar",
+      "access": "text-inspected",
+      "edition": "تحقيق محمود محمد شاكر، مطبعة المدني بالقاهرة ودار المدني بجدة، الطبعة الثالثة 1413هـ / 1992م",
+      "editionUrl": "https://quranpedia.net/book/362",
+      "rights": "pending",
+      "rightsUrl": null,
+      "locators": [
+        {
+          "id": "nazm",
+          "locator": "ص 81، الفقرة 75",
+          "url": "https://quranpedia.net/book/362/1/81",
+          "finding": "يربط المؤلف النظم بوجوه التركيب النحوي والفروق بينها."
+        },
+        {
+          "id": "word-order",
+          "locator": "ص 106، الفقرتان 98–99",
+          "url": "https://quranpedia.net/book/362/1/106",
+          "finding": "تغيير الموضع قد يؤثر في حسن الكلام، ويميز المؤلف بين نوعين من التقديم بحسب بقاء الحكم النحوي أو تغيره."
+        }
+      ],
+      "limits": "تعذر فتح رابط NYU الأصلي. النسخة النصية البديلة لها بيانات طبعة معلنة، لكن مقابلة الصور المطبوعة والحقوق لم تعتمد. باب الحذف ص 146–152 ظهر في نتيجة البحث؛ لم يفتح نص الصفحة في هذا الفحص، فلا يعد موضعًا متحققًا.",
+      "approved": false
+    },
+    {
+      "sourceId": "al-bayan",
+      "registeredUrl": "https://www.safahat.org/books/71716470/",
+      "access": "text-inspected",
+      "edition": "نسخة هنداوي الرقمية 2022، ثلاثة أجزاء",
+      "editionUrl": "https://www.safahat.org/books/71716470/",
+      "rights": "publisher-public-domain-statement",
+      "rightsUrl": "https://www.safahat.org/books/71716470/",
+      "locators": [
+        {
+          "id": "bayan-purpose",
+          "locator": "الجزء الأول، باب البيان، الفقرات الأولى في تعريف البيان وأصناف الدلالات",
+          "url": "https://www.safahat.org/books/71716470/1/",
+          "finding": "يدور البيان حول إفهام المخاطب وإظهار المعنى، ويتجاوز الدلالة اللفظية إلى وسائل أخرى."
+        }
+      ],
+      "limits": "الناشر يصرح بأن النص في الملكية العامة. لا يشمل هذا تلقائيًا مقدمات المحققين أو الصور أو كل طبعة أخرى. الموضع عنوان فصل رقمي، لا رقم صفحة مطبوعة. اختلاف الألفاظ والترقيم مع النص الرقمي الآخر يمنع دمجهما.",
+      "approved": false
+    },
+    {
+      "sourceId": "iyar-al-shir",
+      "registeredUrl": "https://www.bibliotheque.nat.tn/BNT/doc/SYRACUSE/5757839",
+      "access": "search-metadata-only",
+      "edition": "مرشح: تحقيق عبد العزيز بن ناصر المانع، مكتبة الخانجي بالقاهرة؛ لم تتحقق سنة أو رقم الطبعة",
+      "editionUrl": "https://app.turath.io/book/6911",
+      "rights": "pending",
+      "rightsUrl": null,
+      "locators": [],
+      "limits": "تعذر فتح الفهرس الوطني التونسي والنسخة النصية البديلة مباشرة. نتائج البحث تدعم الهوية فقط؛ لا تعتمد الاقتباسات أو الصفحات.",
+      "approved": false
+    },
+    {
+      "sourceId": "jawahir-al-adab",
+      "registeredUrl": "https://sites.dlib.nyu.edu/viewer/books/columbia_aco000018/display?lang=ar",
+      "access": "search-metadata-only",
+      "edition": "مرشح بديل في فهرس CiNii: المكتبة التجارية الكبرى، الطبعة 19، 1962",
+      "editionUrl": "https://ci.nii.ac.jp/ncid/BA73304622",
+      "rights": "pending",
+      "rightsUrl": null,
+      "locators": [],
+      "limits": "تعذر فتح رابط NYU؛ بيانات فهرس بديل لا تثبت أنه النسخة الأصلية المسجلة، ولا تثبت محتوى أو مواضع.",
+      "approved": false
+    }
+  ]
+}
