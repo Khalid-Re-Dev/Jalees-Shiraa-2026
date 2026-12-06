@@ -2,6 +2,7 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { Icon, Rosette } from '@/components/jalees/icons'
 import { Logo } from '@/components/jalees/logo'
+import { LandingCompanion } from '@/components/jalees/landing-companion'
 import { mentors, profiles } from '@/lib/jalees/catalog'
 import { idOf } from '@/lib/jalees/learning'
 
@@ -73,6 +74,7 @@ export default function HomePage() {
               </span>
               <span>مصمّم لطلاب الأدب</span>
             </div>
+            <LandingCompanion />
           </div>
           <div className="relative mx-auto w-full max-w-[590px]">
             <div
