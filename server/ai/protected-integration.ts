@@ -23,10 +23,8 @@ export function allowsSyntheticGuided(mentor:Mentor,stage:string,input:Pick<Inpu
 }
 
 /** Shared per-instance budget for isolated injection tests only. No credentials or network selection. */
-export function createProtectedSyntheticIntegration(transport:CompletionTransport,maxRequests=10){
-  const provider:Provider=createGroqTrialProvider((messages,maxTokens,signal)=>transport({
-    messages:messages.map(m=>({role:m.role as 'system'|'user',content:m.content})),maxTokens,signal
-  }) as ReturnType<Provider>,maxRequests)
+export function createProtectedSyntheticIntegration(transport:Provider,maxRequests=10){
+  const provider=createGroqTrialProvider(transport,maxRequests)
   const assessment:CompletionTransport=request=>provider(request.messages.map(m=>({...m})),request.maxTokens,request.signal)
   return {provider,assessment}
 }
