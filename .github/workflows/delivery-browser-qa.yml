@@ -1,0 +1,28 @@
+name: Delivery Browser QA
+on:
+  push:
+    branches: [feat/ai-07b-provider-architecture]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+      - uses: pnpm/action-setup@v4
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: google-chrome --version
+      - run: node scripts/verify-delivery-browser.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: delivery-browser-screenshots
+          path: artifacts/delivery-browser/*.png
+          if-no-files-found: warn
+          retention-days: 3
