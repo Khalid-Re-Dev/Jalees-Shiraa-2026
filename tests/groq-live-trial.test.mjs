@@ -16,12 +16,11 @@ test('fixed synthetic trial completes using scripted transport only and reports 
     const draft=data.binding?{content:JSON.stringify({binding:data.binding,exercise:data.exercise,stage:data.stage,level:data.level,evidence:data.evidence,verdict:data.response.includes('بعيدة')?'unsupported':'accept'})}:await mockProvider(messages,maxTokens,signal)
     return {...draft,usage:{prompt_tokens:20,completion_tokens:8}}
   })
-  // Conservative minute reservation may stop early; it must never exceed 10 or leak text.
   assert.ok(calls>0&&calls<=10)
   assert.equal(result.attempts,calls)
   assert.ok(result.cases.every(c=>c.passed))
-  if(!result.validated)assert.equal(result.diagnostic,'provider_rate_limit')
-  else assert.equal(result.cases.length,5)
+  assert.equal(result.validated,true,JSON.stringify(result))
+  assert.equal(result.cases.length,5)
   assert.ok(!JSON.stringify(result).includes('الباب الأزرق'))
 })
 test('trial stops on first transport error without retry or raw error disclosure',async()=>{
