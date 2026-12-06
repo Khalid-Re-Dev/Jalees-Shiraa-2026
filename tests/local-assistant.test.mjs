@@ -198,29 +198,3 @@ test('delivery rehearsal exposes only scripted foundation examples and completes
   assert.equal(syntheticGuidedExample('__proto__','prior'),null)
   assert.equal(syntheticGuidedExample('al-jahiz','constructor'),null)
 })
-
-test('product help and unsupported grammar continuation give visible bounded replies without provider calls',async t=>{
-  t.mock.method(globalThis,'fetch',async()=>assert.fail('No external network'))
-  const events=[]
-  const {request,claim}=await setup(t,mockProvider,'mock',true,event=>events.push(event))
-  const headers={cookie:await claim(),origin:localOrigin}
-  const {epoch}=decodeSession((await request('GET','/__jalees/status',undefined,headers)).json())
-  let revision=0
-  async function ask(text,kind,expected){
-    const response=await request('POST','/__jalees/message',{epoch,revision,id:'help-'+revision,text},headers)
-    assert.equal(response.statusCode,200,response.body)
-    const reply=decodeLocalReply(response.json(),revision++)
-    assert.equal(reply.kind,kind)
-    assert.match(reply.text,expected)
-    if(kind!=='explanation'){assert.equal(events.at(-1).calls,0);assert.equal(reply.source,undefined)}
-  }
-  await ask('ما هو هذا؟','social',/منصة تعليمية/)
-  await ask('ما هي منصة جليس؟','social',/منصة تعليمية/)
-  await ask('ماذا يعني جليس؟ ولما تم اختيار هذا الاسم في المنصة ؟','social',/الجليس هو من تجالسه/)
-  await ask('كيف أبدأ مجلسًا؟','social',/اختر جليسك/)
-  await ask('أعرب الفاعل','clarification',/حضر الطالب/)
-  await ask('أحمد يلعب في الحديقة','insufficient_knowledge',/لا تدعم إعراب جمل جديدة/)
-  await ask('ما جذر كلمة مكتوب؟','explanation',/كتب/)
-  await ask('أعرب الفاعل','clarification',/حضر الطالب/)
-  await ask('حضر الطالب','explanation',/الطالب/)
-})

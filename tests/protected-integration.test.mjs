@@ -215,3 +215,18 @@ test('actual Groq HTTP adapter connects both protected flows through mocked fetc
   assert.equal(c.state().stage,'inference')
   assert.equal(counter.count,6)
 })
+
+test('hosted mock gateway answers platform questions and explicitly rejects unsupported grammar',async t=>{
+  t.mock.method(globalThis,'fetch',async()=>assert.fail('No external fetch'))
+  const {request,login}=await setup(t)
+  const cookie=await login()
+  const status=(await request('GET','/__jalees/status',undefined,cookie)).json()
+  assert.equal(status.mode,'staging-mock')
+  let revision=status.revision
+  for(const [text,kind,pattern] of [['ما هو هذا؟','social',/منصة تعليمية/],['ما هي منصة جليس؟','social',/منصة تعليمية/],['ماذا يعني جليس؟ ولما تم اختيار هذا الاسم في المنصة ؟','social',/الجليس هو من تجالسه/],['أعرب الفاعل','clarification',/حضر الطالب/],['أحمد يلعب في الحديقة','insufficient_knowledge',/لا تدعم إعراب جمل جديدة/],['أعرب الفاعل','clarification',/حضر الطالب/],['حضر الطالب','explanation',/الطالب/]]){
+    const res=await request('POST','/__jalees/message',{epoch:status.epoch,id:'help-'+revision,revision,text},cookie)
+    assert.equal(res.statusCode,200,res.body)
+    const reply=res.json();assert.equal(reply.kind,kind,text);assert.match(reply.text,pattern);assert.equal(reply.revision,++revision)
+    if(kind!=='explanation')assert.equal(reply.source,undefined)
+  }
+})

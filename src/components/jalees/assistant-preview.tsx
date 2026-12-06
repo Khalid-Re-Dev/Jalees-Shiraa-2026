@@ -126,7 +126,7 @@ export function AssistantPreview() {
           </div>
           <div className={styles.suggestions}>
             <h3>بدايات للتجربة</h3>
-            {(delivery||live?deliveryPrompts:dynamicMock?[...productHelpPrompts,...localPrompts,localFollowup]:local?[...localPrompts,localFollowup]:[...productHelpPrompts,...previewPrompts]).map(prompt => (
+            {(delivery||live?deliveryPrompts:staging?[...productHelpPrompts,...localPrompts,localFollowup]:local?[...localPrompts,localFollowup]:[...productHelpPrompts,...previewPrompts]).map(prompt => (
               <button key={prompt} type="button" disabled={!!pending || full || blocked} onClick={() => send(prompt)}>
                 <Icon name="sparkle" /><span>{prompt}</span><Icon name="arrow" />
               </button>

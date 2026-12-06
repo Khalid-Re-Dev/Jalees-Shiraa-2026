@@ -123,3 +123,19 @@ test('candidate protected staging HTTP returns client-decodable social, clarific
   assert.equal(fetch.mock.callCount(),0)
   assert.equal((await app.inject({method:'GET',url:'/__jalees/status',headers:{host,cookie}})).json().revision,4)
 })
+
+test('project help uses no model and unsupported grammar clears pending state',async t=>{
+  const {turn,state,events,fetch}=await setup(t)
+  for(const [prompt,pattern] of [['ما هو هذا؟',/منصة تعليمية/],['ما هي منصة جليس؟',/منصة تعليمية/],['ماذا يعني جليس؟ ولما تم اختيار هذا الاسم في المنصة ؟',/الجليس هو من تجالسه/],['كيف أبدأ مجلسًا؟',/اختر جليسك/]]){
+    const reply=await turn(prompt);assert.equal(reply.kind,'social',prompt);assert.match(reply.text,pattern)
+    assert.equal(reply.source,undefined);assert.equal(events.at(-1).calls,0)
+  }
+  await turn('أعرب الفاعل')
+  const unsupported=await turn('أحمد يلعب في الحديقة')
+  assert.equal(unsupported.kind,'insufficient_knowledge');assert.match(unsupported.text,/لا تدعم إعراب جمل جديدة/)
+  assert.equal(state.pendingClarification,undefined);assert.equal(events.at(-1).calls,0)
+  assert.equal((await turn('ما جذر كلمة مكتوب؟')).source,'morphology-root')
+  await turn('أعرب الفاعل')
+  assert.equal((await turn('حضر الطالب')).source,'grammar-subject')
+  assert.equal(fetch.mock.callCount(),0)
+})

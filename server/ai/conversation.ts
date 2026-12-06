@@ -33,7 +33,7 @@ export function planGeneralConversation(state:State,text:string):ConversationPla
   if(help)return local('social',help,true,state.pendingClarification)
   if(bareParse.test(n))return local('clarification','في هذه النسخة التجريبية يمكننا مناقشة المثال «حضر الطالب». هل ترغب في إعراب الفاعل في هذا المثال؟ اكتب الجملة نفسها.',false,'grammar-sentence')
   if(isFollowup(text)){
-    if(state.pendingClarification==='grammar-sentence')return local('clarification','ما الجملة التي تريد إعرابها؟',false,'grammar-sentence')
+    if(state.pendingClarification==='grammar-sentence')return local('clarification','هل ترغب في مناقشة الفاعل في الجملة التجريبية «حضر الطالب»؟ اكتب الجملة نفسها.',false,'grammar-sentence')
     const prior=state.history.at(-1)
     if(!prior?.quote||!prior.domain||!isDomain(prior.domain))return local('clarification','أي مفهوم أو عبارة تريد توضيحها؟')
     if(prior.followup)return local('clarification','أي جانب من الشرح السابق تريد أن نتوسع فيه؟',true)
@@ -44,7 +44,7 @@ export function planGeneralConversation(state:State,text:string):ConversationPla
   const match=supported.find(s=>s.pattern.test(n))
   if(match)return {kind:'search',domain:match.domain}
   if(state.pendingClarification==='grammar-sentence' || /^(?:اعرب|اعراب)(?: |$)/.test(n))
-    return local('insufficient_knowledge','وصلت الجملة، لكن هذه النسخة التجريبية لا تدعم إعراب جمل جديدة. لن أعطيك إعرابًا غير متحقق منه. يمكنك تجربة «حضر الطالب» لدراسة الفاعل في المثال المتاح.',false,'grammar-sentence')
+    return local('insufficient_knowledge','وصلت الجملة، لكن هذه النسخة التجريبية لا تدعم إعراب جمل جديدة. لن أعطيك إعرابًا غير متحقق منه. لاستئناف المثال المتاح، اكتب «أعرب الفاعل»، ثم «حضر الطالب».',false)
   if(routeGeneral(text)===null)return local('clarification','هل تقصد جانبًا نحويًا أم بلاغيًا؟ حدد المفهوم الذي تريد مناقشته.')
   return unavailable()
 }
