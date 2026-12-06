@@ -54,8 +54,9 @@ export async function runTrial(transport) {
     await compile(fileURLToPath(new URL('../knowledge/synthetic/pilot/',import.meta.url)),path)
     const index=loadIndex(path)
     if(!index.syntheticOnly) throw Error('Synthetic index required')
-    // Conservative per-minute local reservation from UTF-8 size plus completion budget.
-    // Not a tokenizer or provider-side quota guarantee. Stop rather than retry on quota.
+    // Reserve the next call conservatively using UTF-8 size plus completion budget;
+    // use reported usage for completed calls in the rolling window. The provider
+    // may account differently. Stop rather than retry on quota.
     const provider=createGroqTrialProvider(async(messages,maxTokens,signal)=>{
       const now=performance.now()
       const recent=samples.filter(s=>now-s.at<60000).reduce((sum,s)=>sum+s.units,0)
@@ -69,7 +70,7 @@ export async function runTrial(transport) {
          Number.isSafeInteger(u.completion_tokens) && u.completion_tokens>=0){
         input+=u.prompt_tokens
         output+=u.completion_tokens
-        samples.push({at:now,units:Math.max(estimate,u.prompt_tokens+u.completion_tokens)})
+        samples.push({at:now,units:u.prompt_tokens+u.completion_tokens})
       }
       return result
     })
