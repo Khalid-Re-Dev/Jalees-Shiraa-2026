@@ -23,3 +23,11 @@ jobs:
       - run: pnpm knowledge:evaluate
       - run: pnpm lint
       - run: pnpm build
+      - name: Prepare empty scientific review packet
+        run: node scripts/prepare-review-packet.mjs prepare editorial-review-packet
+      - uses: actions/upload-artifact@v4
+        with:
+          name: jalees-scientific-review-packet
+          path: editorial-review-packet/
+          retention-days: 3
+          if-no-files-found: error
