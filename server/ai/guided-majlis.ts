@@ -154,7 +154,7 @@ async function apply(s:State,i:Input,signal:AbortSignal,evaluate?:GuidedEvaluato
 }
 
 // One authenticated local operator. Reset discards the object, including replay data.
-export function guidedSession(owner:string,mentor:Mentor,level:Level='foundation',syntheticAssessmentTransport?:CompletionTransport){
+export function guidedSession(owner:string,mentor:Mentor,level:Level='foundation',syntheticAssessmentTransport?:CompletionTransport,inputGuard?:(mentor:Mentor,stage:string,input:Input)=>boolean){
   if(!owner || !Object.hasOwn(exercises,mentor) || !['foundation','advanced'].includes(level))throw new Failure(403)
   const e=exercises[mentor]
   const evaluate=syntheticAssessmentTransport?createGuidedEvaluator(syntheticAssessmentTransport):undefined
@@ -170,6 +170,7 @@ export function guidedSession(owner:string,mentor:Mentor,level:Level='foundation
     const hash=digest(input)
     if(last?.id===input.id){if(last.hash!==hash)throw new Failure(409);return view(structuredClone(state))}
     if(seen.has(input.id)||input.revision!==state.revision)throw new Failure(409)
+    if(inputGuard && !inputGuard(state.mentor,state.stage,input))throw new Failure(403)
     if(state.revision>=160)throw new Failure(429)
     busy=true
     try{
