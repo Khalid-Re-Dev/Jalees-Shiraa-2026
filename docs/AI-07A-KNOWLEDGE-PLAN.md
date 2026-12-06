@@ -20,3 +20,6 @@ Existing corpus: eight candidate reference records, 24 unapproved authored draft
 
 ## AI-07A.2 — source research
 AI-07A.1 0f36f6e passed Editorial QA 47609769688 and Production QA 47609769643. Research report covers all eight candidate records: three directly inspected texts and five locators, one publisher bibliography, four search-only candidates; two publisher public-domain statements recorded. No candidate promotion, historical quote ingestion or runtime change. Original inaccessible sources and edition/rights review gaps recorded explicitly. See docs/AI-07A-SOURCE-RESEARCH.md and knowledge/evaluation/source-research.json. New regression and CI pending; human approval remains required.
+
+## AI-07A.3 — Jurjani editorial curriculum candidate
+Prior source-research CI 381816d passed 2/2. Six draft units (nazm, word order, ellipsis, simile, metaphor, kinaya), 12 two-level original exercises, evidence and alternative interpretations, partial answers, misconceptions, hints and transfer. Two units link directly inspected research locators; four search leads unresolved. Offline-only, no runtime corpus additions, 24 original drafts and zero approved unchanged. Structural test added. See docs/AI-07A-JURJANI-CURRICULUM.md. CI pending. No deploy or AI provider.
