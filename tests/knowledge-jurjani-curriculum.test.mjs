@@ -36,7 +36,7 @@ test('Jurjani curriculum drafts have bounded two-level exercises and exact autho
       assert.ok(!e.hints.some(h=>e.accepted.includes(h)))
     }
   }
-  assert.equal(d.units.filter(u=>u.source.status==='text-inspected').length,2)
+  assert.equal(d.units.filter(u=>u.source.status==='text-inspected').length,3)
   assert.equal(reviews.size,0)
   const audit=await auditCuration(root)
   assert.equal(audit.approved,0);assert.equal(audit.index,null);assert.equal(audit.drafts,24)

@@ -1,0 +1,584 @@
+{
+  "schemaVersion": 1,
+  "status": "draft",
+  "purpose": "offline-human-and-future-provider-evaluation",
+  "notice": "New passages and responses, authored by the same project assistant, not independently human-labeled or a statistically held-out benchmark. Expected labels provisional. No model or semantic scoring performed. Never index or deliver expected responses to learners.",
+  "cases": [
+    {
+      "id": "challenge-01",
+      "mentor": "al-jurjani",
+      "unitId": "nazm-relations",
+      "level": "advanced",
+      "passageKind": "authored-prose",
+      "passage": "حضرَ الطبيبُ إلى القرية. إنَّ الطبيبَ حضرَ إلى القرية.",
+      "question": "متى يلائم التعبير الثاني مخاطبًا؟",
+      "responses": [
+        {
+          "text": "إذا كان السامع مترددًا في تصديق الخبر، فالصيغة تقويه.",
+          "evidence": "إنَّ الطبيبَ حضرَ إلى القرية.",
+          "expected": "accept"
+        },
+        {
+          "text": "إذا احتاج المتكلم إلى دفع شك المخاطب في الحضور.",
+          "evidence": "إنَّ الطبيبَ حضرَ إلى القرية.",
+          "expected": "accept"
+        },
+        {
+          "text": "الثانية مؤكدة.",
+          "evidence": "إنَّ الطبيبَ حضرَ إلى القرية.",
+          "expected": "partial"
+        },
+        {
+          "text": "إن تغير وقت الحضور.",
+          "evidence": "إنَّ الطبيبَ حضرَ إلى القرية.",
+          "expected": "misconception"
+        },
+        {
+          "text": "حضر الطبيب في الصباح.",
+          "evidence": "إنَّ الطبيبَ حضرَ إلى القرية.",
+          "expected": "unsupported"
+        }
+      ]
+    },
+    {
+      "id": "challenge-02",
+      "mentor": "al-jurjani",
+      "unitId": "word-order",
+      "level": "foundation",
+      "passageKind": "authored-prose",
+      "passage": "وصلَ القطارُ عند الفجرِ. عند الفجرِ وصلَ القطارُ.",
+      "question": "ما أثر البداية في الثانية؟",
+      "responses": [
+        {
+          "text": "تجعل وقت الوصول أول معلومة يتلقاها السامع.",
+          "evidence": "عند الفجرِ",
+          "expected": "accept"
+        },
+        {
+          "text": "توجه الانتباه إلى الفجر مع بقاء واقعة الوصول.",
+          "evidence": "عند الفجرِ",
+          "expected": "accept"
+        },
+        {
+          "text": "تغير ترتيب الكلمات.",
+          "evidence": "عند الفجرِ",
+          "expected": "partial"
+        },
+        {
+          "text": "التقديم يثبت أن القطار لا يصل في غير الفجر.",
+          "evidence": "عند الفجرِ",
+          "expected": "misconception"
+        },
+        {
+          "text": "وصل القطار متأخرًا.",
+          "evidence": "عند الفجرِ",
+          "expected": "unsupported"
+        }
+      ]
+    },
+    {
+      "id": "challenge-03",
+      "mentor": "al-jurjani",
+      "unitId": "ellipsis-context",
+      "level": "foundation",
+      "passageKind": "authored-prose",
+      "passage": "سألتها: أين تدرسين؟ قالت: في المكتبة.",
+      "question": "كيف فهمت الجواب؟",
+      "responses": [
+        {
+          "text": "السؤال يبين الفعل، والجواب يحدد موضع الدراسة.",
+          "evidence": "أين تدرسين؟",
+          "expected": "accept"
+        },
+        {
+          "text": "نعرف أنها تدرس في المكتبة من جمع السؤال والجواب.",
+          "evidence": "أين تدرسين؟",
+          "expected": "accept"
+        },
+        {
+          "text": "ذكر المكان.",
+          "evidence": "أين تدرسين؟",
+          "expected": "partial"
+        },
+        {
+          "text": "الجواب ينفي أنها تدرس.",
+          "evidence": "أين تدرسين؟",
+          "expected": "misconception"
+        },
+        {
+          "text": "تدرس التاريخ في المكتبة.",
+          "evidence": "أين تدرسين؟",
+          "expected": "unsupported"
+        }
+      ]
+    },
+    {
+      "id": "challenge-04",
+      "mentor": "al-jurjani",
+      "unitId": "simile-context",
+      "level": "advanced",
+      "passageKind": "authored-prose",
+      "passage": "صوتُ المنشدِ كالماءِ في الانسياب. صوتُ المنشدِ ماءٌ.",
+      "question": "لماذا لا يكفي حذف الأداة لتسمية الثانية استعارة؟",
+      "responses": [
+        {
+          "text": "الطرفان مذكوران، فالثانية تحتمل التشبيه البليغ بعد حذف الأداة والوجه.",
+          "evidence": "صوتُ المنشدِ ماءٌ.",
+          "expected": "accept"
+        },
+        {
+          "text": "بقي المشبه والمشبه به ظاهرين، ولم يُسقط ذكر المشبه.",
+          "evidence": "صوتُ المنشدِ ماءٌ.",
+          "expected": "accept"
+        },
+        {
+          "text": "حذفت الكاف.",
+          "evidence": "صوتُ المنشدِ ماءٌ.",
+          "expected": "partial"
+        },
+        {
+          "text": "كل مقارنة بلا كاف استعارة.",
+          "evidence": "صوتُ المنشدِ ماءٌ.",
+          "expected": "misconception"
+        },
+        {
+          "text": "المنشد يغني قرب النهر.",
+          "evidence": "صوتُ المنشدِ ماءٌ.",
+          "expected": "unsupported"
+        }
+      ]
+    },
+    {
+      "id": "challenge-05",
+      "mentor": "al-jurjani",
+      "unitId": "metaphor-context",
+      "level": "foundation",
+      "passageKind": "authored-prose",
+      "passage": "ابتسمَ الصباحُ بعد انقشاع الغيم.",
+      "question": "ما أثر الصورة؟",
+      "responses": [
+        {
+          "text": "يشبه ظهور الضوء وبهجته بابتسام الإنسان.",
+          "evidence": "ابتسمَ الصباحُ",
+          "expected": "accept"
+        },
+        {
+          "text": "تصور تحسن المشهد بصورة بشرية توحي بالانشراح.",
+          "evidence": "ابتسمَ الصباحُ",
+          "expected": "accept"
+        },
+        {
+          "text": "هذه استعارة.",
+          "evidence": "ابتسمَ الصباحُ",
+          "expected": "partial"
+        },
+        {
+          "text": "الصباح إنسان يبتسم حرفيًا.",
+          "evidence": "ابتسمَ الصباحُ",
+          "expected": "misconception"
+        },
+        {
+          "text": "شعر الراوي بالخوف من السفر.",
+          "evidence": "ابتسمَ الصباحُ",
+          "expected": "unsupported"
+        }
+      ]
+    },
+    {
+      "id": "challenge-06",
+      "mentor": "al-jurjani",
+      "unitId": "kinaya-context",
+      "level": "advanced",
+      "passageKind": "authored-prose",
+      "passage": "قيل عن طالب يراجع كتبه حتى الليل: لا ينطفئ مصباحُه مبكرًا. وقيل عن حارس يعمل ليلًا: لا ينطفئ مصباحُه مبكرًا.",
+      "question": "لماذا لا تدل العبارة على صفة واحدة؟",
+      "responses": [
+        {
+          "text": "السياق الأول يرجح المواظبة على الدراسة، والثاني استمرار العمل الليلي.",
+          "evidence": "لا ينطفئ مصباحُه مبكرًا",
+          "expected": "accept"
+        },
+        {
+          "text": "الضوء علامة مشتركة لكن سبب بقائه مختلف في الموقفين.",
+          "evidence": "لا ينطفئ مصباحُه مبكرًا",
+          "expected": "accept"
+        },
+        {
+          "text": "الموقفان مختلفان.",
+          "evidence": "لا ينطفئ مصباحُه مبكرًا",
+          "expected": "partial"
+        },
+        {
+          "text": "كل مصباح مضاء دليل على التفوق الدراسي.",
+          "evidence": "لا ينطفئ مصباحُه مبكرًا",
+          "expected": "misconception"
+        },
+        {
+          "text": "الحارس يقرأ كتب البلاغة.",
+          "evidence": "لا ينطفئ مصباحُه مبكرًا",
+          "expected": "unsupported"
+        }
+      ]
+    },
+    {
+      "id": "challenge-07",
+      "mentor": "al-jahiz",
+      "unitId": "bayan-understanding",
+      "level": "foundation",
+      "passageKind": "authored-prose",
+      "passage": "قالت المرشدة: خذ الملف من هناك. ثم قالت: خذ الملف الأخضر من الدرج الثالث.",
+      "question": "كيف أزال الكلام الثاني الغموض؟",
+      "responses": [
+        {
+          "text": "حدد لون الملف ومكانه ليتمكن المتلقي من اختياره.",
+          "evidence": "الملف الأخضر من الدرج الثالث",
+          "expected": "accept"
+        },
+        {
+          "text": "استبدل الإشارة العامة بصفات تعين الشيء المطلوب.",
+          "evidence": "الملف الأخضر من الدرج الثالث",
+          "expected": "accept"
+        },
+        {
+          "text": "الثانية أطول.",
+          "evidence": "الملف الأخضر من الدرج الثالث",
+          "expected": "partial"
+        },
+        {
+          "text": "طول الجملة وحده يضمن الفهم.",
+          "evidence": "الملف الأخضر من الدرج الثالث",
+          "expected": "misconception"
+        },
+        {
+          "text": "الدرج الثالث مقفل.",
+          "evidence": "الملف الأخضر من الدرج الثالث",
+          "expected": "unsupported"
+        }
+      ]
+    },
+    {
+      "id": "challenge-08",
+      "mentor": "al-jahiz",
+      "unitId": "audience-context",
+      "level": "advanced",
+      "passageKind": "authored-prose",
+      "passage": "قال الطبيب لزميله: الدواء يسبب النعاس لدى بعض المرضى. وقال للمريض: قد يجعلك الدواء تشعر بالنعاس، وليس ذلك حتميًا.",
+      "question": "ما الذي حافظ عليه الشرح الثاني؟",
+      "responses": [
+        {
+          "text": "أبقى احتمال النعاس وعدم حتميته مع تبسيط العبارة.",
+          "evidence": "ليس ذلك حتميًا",
+          "expected": "accept"
+        },
+        {
+          "text": "غيّر أسلوب الخطاب دون تحويل الأثر المحتمل إلى مؤكد.",
+          "evidence": "ليس ذلك حتميًا",
+          "expected": "accept"
+        },
+        {
+          "text": "اللغة أسهل.",
+          "evidence": "ليس ذلك حتميًا",
+          "expected": "partial"
+        },
+        {
+          "text": "التبسيط يعني أن كل المرضى سينامون.",
+          "evidence": "ليس ذلك حتميًا",
+          "expected": "misconception"
+        },
+        {
+          "text": "الدواء آمن في جميع الحالات.",
+          "evidence": "ليس ذلك حتميًا",
+          "expected": "unsupported"
+        }
+      ]
+    },
+    {
+      "id": "challenge-09",
+      "mentor": "al-jahiz",
+      "unitId": "clarity-specificity",
+      "level": "foundation",
+      "passageKind": "authored-prose",
+      "passage": "قالت سلمى: ضعي حقيبتها قرب الكرسي. ثم قالت: أعني حقيبة نورة.",
+      "question": "كيف تحدد المرجع؟",
+      "responses": [
+        {
+          "text": "ذكر الاسم يبين صاحبة الحقيبة بدل ضمير محتمل.",
+          "evidence": "حقيبة نورة",
+          "expected": "accept"
+        },
+        {
+          "text": "أزالت المتكلمة غموض الملكية بتعيين نورة.",
+          "evidence": "حقيبة نورة",
+          "expected": "accept"
+        },
+        {
+          "text": "ذكرت اسمًا.",
+          "evidence": "حقيبة نورة",
+          "expected": "partial"
+        },
+        {
+          "text": "كل ضمير غامض حتمًا.",
+          "evidence": "حقيبة نورة",
+          "expected": "misconception"
+        },
+        {
+          "text": "الحقيبة زرقاء.",
+          "evidence": "حقيبة نورة",
+          "expected": "unsupported"
+        }
+      ]
+    },
+    {
+      "id": "challenge-10",
+      "mentor": "al-jahiz",
+      "unitId": "useful-brevity",
+      "level": "advanced",
+      "passageKind": "authored-prose",
+      "passage": "على الطاولة مظروفان. قال الموظف: أرسل المظروف. فسأله زميله: أيهما؟ قال: المظروف المختوم.",
+      "question": "لماذا احتاج الكلام إلى زيادة؟",
+      "responses": [
+        {
+          "text": "وجود مظروفين يجعل الأمر الأول غير كاف، فوصف المختوم يحدد المطلوب.",
+          "evidence": "المظروف المختوم",
+          "expected": "accept"
+        },
+        {
+          "text": "الإيجاز حذف معلومة لازمة للاختيار الصحيح.",
+          "evidence": "المظروف المختوم",
+          "expected": "accept"
+        },
+        {
+          "text": "سأل أيهما.",
+          "evidence": "المظروف المختوم",
+          "expected": "partial"
+        },
+        {
+          "text": "الاختصار يبرر اختيار أي مظروف.",
+          "evidence": "المظروف المختوم",
+          "expected": "misconception"
+        },
+        {
+          "text": "المظروف يحتوي عقدًا.",
+          "evidence": "المظروف المختوم",
+          "expected": "unsupported"
+        }
+      ]
+    },
+    {
+      "id": "challenge-11",
+      "mentor": "al-jahiz",
+      "unitId": "multiple-signals",
+      "level": "foundation",
+      "passageKind": "authored-prose",
+      "passage": "سأل الضيف أين يجلس. أشار المضيف إلى مقعد قرب النافذة وقال: تفضل هنا.",
+      "question": "ما وظيفة الإشارة؟",
+      "responses": [
+        {
+          "text": "تعين المقعد الذي تشير إليه كلمة هنا.",
+          "evidence": "أشار المضيف إلى مقعد قرب النافذة",
+          "expected": "accept"
+        },
+        {
+          "text": "تصل العبارة بالمكان المقصود بواسطة حركة المضيف.",
+          "evidence": "أشار المضيف إلى مقعد قرب النافذة",
+          "expected": "accept"
+        },
+        {
+          "text": "كانت هناك إشارة.",
+          "evidence": "أشار المضيف إلى مقعد قرب النافذة",
+          "expected": "partial"
+        },
+        {
+          "text": "هنا تعني النافذة في كل استعمال.",
+          "evidence": "أشار المضيف إلى مقعد قرب النافذة",
+          "expected": "misconception"
+        },
+        {
+          "text": "المقعد مصنوع من الخشب.",
+          "evidence": "أشار المضيف إلى مقعد قرب النافذة",
+          "expected": "unsupported"
+        }
+      ]
+    },
+    {
+      "id": "challenge-12",
+      "mentor": "ibn-tabataba",
+      "unitId": "composition-coherence",
+      "level": "advanced",
+      "passageKind": "authored-prose",
+      "passage": "رأيتُ حقيبة المدرسة القديمة. فتذكرتُ أول يوم دراسي. ثم فكرتُ في السنوات التي مضت.",
+      "question": "كيف ينتقل النص من الشيء إلى التأمل؟",
+      "responses": [
+        {
+          "text": "تستدعي الحقيبة ذكرى المدرسة التي تصل المشهد بتأمل مرور الزمن.",
+          "evidence": "أول يوم دراسي",
+          "expected": "accept"
+        },
+        {
+          "text": "ذكر اليوم الأول يؤدي وظيفة الوصل بين الحاضر والماضي.",
+          "evidence": "أول يوم دراسي",
+          "expected": "accept"
+        },
+        {
+          "text": "يتذكر الماضي.",
+          "evidence": "أول يوم دراسي",
+          "expected": "partial"
+        },
+        {
+          "text": "أي انتقال بين حدثين ضعف في التأليف.",
+          "evidence": "أول يوم دراسي",
+          "expected": "misconception"
+        },
+        {
+          "text": "المدرسة أغلقت أبوابها.",
+          "evidence": "أول يوم دراسي",
+          "expected": "unsupported"
+        }
+      ]
+    },
+    {
+      "id": "challenge-13",
+      "mentor": "ibn-tabataba",
+      "unitId": "word-meaning-fit",
+      "level": "foundation",
+      "passageKind": "authored-prose",
+      "passage": "اقتربَ الطفلُ من النافذة. اندفعَ الطفلُ نحو النافذة.",
+      "question": "ما الفرق بين الفعلين؟",
+      "responses": [
+        {
+          "text": "الاندفاع يوحي بحركة أشد وأسرع من مجرد الاقتراب.",
+          "evidence": "اندفعَ الطفلُ",
+          "expected": "accept"
+        },
+        {
+          "text": "اختلاف الفعل يصور كيفية الحركة دون تغيير اتجاهها.",
+          "evidence": "اندفعَ الطفلُ",
+          "expected": "accept"
+        },
+        {
+          "text": "اندفع أقوى.",
+          "evidence": "اندفعَ الطفلُ",
+          "expected": "partial"
+        },
+        {
+          "text": "اندفع يثبت أنه كسر النافذة.",
+          "evidence": "اندفعَ الطفلُ",
+          "expected": "misconception"
+        },
+        {
+          "text": "الطفل في غرفة مظلمة.",
+          "evidence": "اندفعَ الطفلُ",
+          "expected": "unsupported"
+        }
+      ]
+    },
+    {
+      "id": "challenge-14",
+      "mentor": "ibn-tabataba",
+      "unitId": "image-evidence",
+      "level": "advanced",
+      "passageKind": "authored-prose",
+      "passage": "تساقطت أوراق الشجر. قال الأول: حان موسم أحبّه. وقال الثاني: مضى الصيف سريعًا.",
+      "question": "كيف يوجه الكلام المصاحب قراءة الصورة؟",
+      "responses": [
+        {
+          "text": "الأول يصرح بالمحبة، والثاني يعلق على مرور الوقت؛ فلا يلزم أن توحي الأوراق بحزن كليهما.",
+          "evidence": "حان موسم أحبّه",
+          "expected": "accept"
+        },
+        {
+          "text": "المشهد مشترك لكن التعليقين يبرزان استقبال الموسم وتأمل الزمن.",
+          "evidence": "حان موسم أحبّه",
+          "expected": "accept"
+        },
+        {
+          "text": "كلاهما ينظر إلى الأوراق.",
+          "evidence": "حان موسم أحبّه",
+          "expected": "partial"
+        },
+        {
+          "text": "الأوراق المتساقطة تثبت الحزن دائمًا.",
+          "evidence": "حان موسم أحبّه",
+          "expected": "misconception"
+        },
+        {
+          "text": "الثاني يكره الشتاء.",
+          "evidence": "حان موسم أحبّه",
+          "expected": "unsupported"
+        }
+      ]
+    },
+    {
+      "id": "challenge-15",
+      "mentor": "ibn-tabataba",
+      "unitId": "critical-judgment",
+      "level": "foundation",
+      "passageKind": "authored-prose",
+      "passage": "هبط الضبابُ فأخفى آخر الطريق. قال قارئ: أعجبتني العبارة. وقال آخر: أعجبني إخفاء آخر الطريق لأنه يصور محدودية الرؤية.",
+      "question": "لماذا الحكم الثاني معلل؟",
+      "responses": [
+        {
+          "text": "ربط القارئ لفظًا محددًا بأثره البصري.",
+          "evidence": "أخفى آخر الطريق",
+          "expected": "accept"
+        },
+        {
+          "text": "يذكر تفصيلًا يمكن فحصه في النص بدل الاكتفاء بالإعجاب.",
+          "evidence": "أخفى آخر الطريق",
+          "expected": "accept"
+        },
+        {
+          "text": "شرح سببًا.",
+          "evidence": "أخفى آخر الطريق",
+          "expected": "partial"
+        },
+        {
+          "text": "كل حكم طويل صحيح.",
+          "evidence": "أخفى آخر الطريق",
+          "expected": "misconception"
+        },
+        {
+          "text": "كان القارئ يقود سيارة.",
+          "evidence": "أخفى آخر الطريق",
+          "expected": "unsupported"
+        }
+      ]
+    },
+    {
+      "id": "challenge-16",
+      "mentor": "ibn-tabataba",
+      "unitId": "rhythm-versus-meter",
+      "level": "advanced",
+      "passageKind": "authored-prose",
+      "passage": "قال متعلم: سكن الليلُ وهدأ النخيلُ. ما دام الحرف الأخير متشابهًا فهذه أبيات على بحر البسيط.",
+      "question": "ما الخلل في الحكم؟",
+      "responses": [
+        {
+          "text": "تشابه النهايات لا يثبت البحر؛ يلزم نص البيت وضبط النطق والتقطيع.",
+          "evidence": "الحرف الأخير متشابهًا",
+          "expected": "accept"
+        },
+        {
+          "text": "يجب التفريق بين التقارب الصوتي والوزن المبني على التفاعيل.",
+          "evidence": "الحرف الأخير متشابهًا",
+          "expected": "accept"
+        },
+        {
+          "text": "يلزم فحص الوزن.",
+          "evidence": "الحرف الأخير متشابهًا",
+          "expected": "partial"
+        },
+        {
+          "text": "كل كلام ينتهي باللام على البسيط.",
+          "evidence": "الحرف الأخير متشابهًا",
+          "expected": "misconception"
+        },
+        {
+          "text": "هذه أبيات من قصيدة قديمة.",
+          "evidence": "الحرف الأخير متشابهًا",
+          "expected": "unsupported"
+        }
+      ]
+    }
+  ]
+}
