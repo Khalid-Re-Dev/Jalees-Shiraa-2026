@@ -9,6 +9,7 @@ import { loadIndex } from '../server/ai/retrieval.ts'
 import { stagingApp } from '../server/ai/staging.ts'
 import { readStagingConfig } from '../server/ai/staging-config.ts'
 import { syntheticConversationProvider } from '../server/ai/conversation.ts'
+import { chatProvider, modelId } from '../server/ai/http.ts'
 
 const origin='https://jalees-integration-test.onrender.com'
 const secret='a'.repeat(64)
@@ -181,4 +182,36 @@ test('logout cancels in-flight provider work and late completion cannot be deliv
     assert.equal((await request('GET','/__jalees/status',undefined,next)).json().revision,0)
     assert.equal(calls,1)
   }finally{release()}
+})
+
+test('actual Groq HTTP adapter connects both protected flows through mocked fetch only',async t=>{
+  const counter={count:0}
+  const provider=scripted(counter)
+  const endpoint='https://api.groq.com/openai/v1/chat/completions'
+  t.mock.method(globalThis,'fetch',async(url,init)=>{
+    assert.equal(url,endpoint)
+    assert.equal(init.method,'POST')
+    assert.equal(init.redirect,'error')
+    assert.equal(init.headers.authorization,'Bearer synthetic-test-only')
+    const body=JSON.parse(init.body)
+    assert.equal(body.model,modelId)
+    assert.equal(body.stream,false)
+    assert.deepEqual(body.response_format,{type:'json_object'})
+    const result=await provider(body.messages,body.max_completion_tokens,init.signal)
+    return Response.json({choices:[{finish_reason:'stop',message:{content:result.content}}],usage:result.usage})
+  })
+  const {request,login}=await setup(t,chatProvider({endpoint,model:modelId,apiKey:'synthetic-test-only'}))
+  const cookie=await login()
+  const status=(await request('GET','/__jalees/status',undefined,cookie)).json()
+  const reply=await request('POST','/__jalees/message',{epoch:status.epoch,id:'rhetoric',revision:0,text:'ما الفرق بين التشبيه والاستعارة؟'},cookie)
+  assert.equal(reply.statusCode,200,reply.body)
+  assert.equal(reply.json().kind,'explanation')
+  const c=await council(request,cookie,'al-jahiz')
+  const [q,prior,analysis]=samples['al-jahiz']
+  await c.turn('r','ready')
+  await c.turn('p','respond',prior)
+  await c.turn('o','respond',q,q)
+  await c.turn('a','respond',analysis,q)
+  assert.equal(c.state().stage,'inference')
+  assert.equal(counter.count,6)
 })
