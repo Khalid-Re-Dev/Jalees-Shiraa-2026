@@ -6,7 +6,7 @@ import { PageHeading } from './shell'
 import { MentorCards, SpringButton } from './motion'
 import { GuidedQa } from './guided-qa'
 import { Icon } from './icons'
-export function CharacterSelection() {
+export function CharacterSelection({jurjaniPortrait=false}:{jurjaniPortrait?:boolean}) {
   const [mentor, setMentor] = useState<Mentor>()
   const [local,setLocal]=useState<'public'|'setup'|'session'>('public')
   const [notice, setNotice] = useState(false)
@@ -20,12 +20,13 @@ export function CharacterSelection() {
             />
             <MentorCards
               mentors={mentors}
+              jurjaniPortrait={jurjaniPortrait}
               selected={mentor?.id}
               onSelect={(value) => { setMentor(value); setNotice(false) }}
               profiles={profiles}
             />
             </>}
-            <GuidedQa mentor={mentor?.id} onMode={setLocal} />
+            <GuidedQa mentor={mentor?.id} onMode={setLocal} jurjaniPortrait={jurjaniPortrait} />
             {local==='public' && <div className="mx-auto mt-10 max-w-2xl text-center">
               {mentor && (
                 <div className="mb-6 rounded-xl border border-[var(--line)] bg-[var(--panel)] p-5 text-right text-sm leading-8">

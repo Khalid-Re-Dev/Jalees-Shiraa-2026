@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { existsSync } from 'node:fs'
 import { spawn } from 'node:child_process'
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -17,6 +18,8 @@ const output=resolve('artifacts/delivery-browser')
 let app,chrome,ws
 const pending=new Map()
 const errors=[]
+const portraitAvailable=existsSync(resolve('public/images/mentors/al-jurjani.webp'))
+const portraitLoaded='[...document.querySelectorAll("img[data-mentor-portrait]")].some(img=>img.complete&&img.naturalWidth===512&&img.naturalHeight===640)'
 let sequence=0,phase='setup'
 async function waitFor(check,label,ms=15000){
   const deadline=Date.now()+ms
@@ -114,6 +117,7 @@ try{
   await waitFor(()=>evaluate('document.documentElement.dataset.theme==="light"'),'light theme')
   await layoutCheck('landing desktop light')
   assert.equal(await evaluate('matchMedia("(prefers-reduced-motion: reduce)").matches'),true)
+  if(portraitAvailable)await waitFor(()=>evaluate(portraitLoaded),'landing Jurjani portrait')
   await screen('01-landing-light',true)
   await waitFor(()=>evaluate('!!document.querySelector("button[aria-label=\'تفعيل الوضع الليلي\']")'),'theme toggle')
   await evaluate('document.querySelector("button[aria-label=\'تفعيل الوضع الليلي\']").click()')
@@ -124,6 +128,13 @@ try{
   await layoutCheck('landing mobile')
   await screen('03-landing-mobile',true)
   await viewport(1440,900)
+  if(portraitAvailable){
+    phase='portrait-profile'
+    await navigate(localOrigin+'/mentors/al-jurjani/','/mentors/al-jurjani/')
+    await waitFor(()=>evaluate(portraitLoaded),'profile Jurjani portrait')
+    await layoutCheck('portrait profile')
+    await screen('09-jurjani-profile')
+  }
   phase='assistant'
   await navigate(grant,'/assistant/')
   await waitFor(()=>evaluate(hasText('عرض محلي محمي · محاكاة متكاملة')),'protected rehearsal label')
@@ -145,8 +156,16 @@ try{
   await waitFor(()=>evaluate(hasText('عرض محلي محمي · محاكاة متكاملة')),'fresh rehearsal')
   await navigate(localOrigin+'/majlis/?local=1','/majlis/')
   await waitFor(()=>evaluate(hasText('بروفة اصطناعية محددة')),'fixture mode label')
-  await clickButton('الجاحظ',true)
+  if(portraitAvailable){
+    await waitFor(()=>evaluate(portraitLoaded),'selection Jurjani portrait')
+    await screen('10-mentor-selection')
+  }
+  await clickButton(portraitAvailable?'عبد القاهر الجرجاني':'الجاحظ',true)
   await clickButton('ابدأ التمرين المحدد')
+  if(portraitAvailable){
+    await waitFor(()=>evaluate(portraitLoaded),'council Jurjani portrait')
+    await screen('11-jurjani-council')
+  }
   await clickButton('أنا مستعد')
   const stages=['المعرفة السابقة','الملاحظة','التحليل','الاستنتاج','المراجعة','التأمل']
   for(const stage of stages){

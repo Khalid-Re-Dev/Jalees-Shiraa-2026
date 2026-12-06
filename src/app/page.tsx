@@ -2,11 +2,14 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { Icon, Rosette } from '@/components/jalees/icons'
 import { Logo } from '@/components/jalees/logo'
+import { MentorPortrait } from '@/components/jalees/mentor-portrait'
+import { hasJurjaniPortrait } from '@/lib/jalees/mentor-portrait.server'
 import { LandingCompanion } from '@/components/jalees/landing-companion'
 import { mentors, profiles } from '@/lib/jalees/catalog'
 import { idOf } from '@/lib/jalees/learning'
 
 export default function HomePage() {
+  const portrait=hasJurjaniPortrait()
   return (
     <main id="main-content">
       <section className="relative overflow-hidden">
@@ -282,9 +285,9 @@ export default function HomePage() {
                   className={`mentor-art mentor-${mentor.tone} relative flex h-44 items-center justify-center overflow-hidden rounded-2xl`}
                 >
                   <Rosette className="absolute size-56 opacity-15" />
-                  <span aria-hidden="true" className="font-serif text-[105px] leading-none">
+                  {portrait && mentor.id==='al-jurjani' ? <MentorPortrait /> : <span aria-hidden="true" className="font-serif text-[105px] leading-none">
                     {mentor.symbol}
-                  </span>
+                  </span>}
                 </div>
                 <p className="mt-5 text-[11px] text-[var(--accent-text)]">{mentor.specialty}</p>
                 <h3 className="mt-2 text-xl font-semibold">{mentor.name}</h3>

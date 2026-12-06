@@ -8,6 +8,7 @@ import { stageNames } from '@/lib/jalees/types'
 import type { MentorProfile } from '@/lib/jalees/types'
 import { idOf } from '@/lib/jalees/learning'
 import Link from 'next/link'
+import { MentorPortrait } from './mentor-portrait'
 
 // Adapted from DesignBookmark Motion Studies: original component spring presets.
 export const springs = {
@@ -89,11 +90,13 @@ export function MentorCards({
   selected,
   onSelect,
   profiles = [],
+  jurjaniPortrait = false,
 }: {
   mentors: Mentor[]
   selected?: string
   onSelect: (mentor: Mentor) => void
   profiles?: MentorProfile[]
+  jurjaniPortrait?: boolean
 }) {
   const reduce = useReducedMotion()
   return (
@@ -121,9 +124,9 @@ export function MentorCards({
                 aria-hidden="true"
                 className="absolute size-44 rounded-full border border-current opacity-15"
               />
-              <span className="font-serif text-[112px] leading-none opacity-85">
+              {jurjaniPortrait && mentor.id==='al-jurjani' ? <MentorPortrait /> : <span aria-hidden="true" className="font-serif text-[112px] leading-none opacity-85">
                 {mentor.symbol}
-              </span>
+              </span>}
               <span className="absolute right-3 bottom-3 text-[10px] opacity-65">
                 من وحي التراث
               </span>

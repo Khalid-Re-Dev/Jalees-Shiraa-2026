@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { mascotFor } from '@/lib/jalees/mascot-state'
 import { mentors } from '@/lib/jalees/catalog'
 import { localOrigin, isStagingOrigin, qaEnabled } from '@/lib/jalees/local-assistant'
+import { MentorPortrait } from './mentor-portrait'
 import { Mascot } from './mascot'
 import { syntheticGuidedExample } from '@/lib/jalees/synthetic-demo'
 import type { guidedSession, Action } from '../../../server/ai/guided-majlis'
@@ -19,7 +20,7 @@ async function request<T>(path:string,body?:object,signal?:AbortSignal):Promise<
   if(!r.ok)throw Error('Request rejected')
   return r.json()
 }
-export function GuidedQa({mentor,onMode}:{mentor?:string;onMode:(mode:'public'|'setup'|'session')=>void}){
+export function GuidedQa({mentor,onMode,jurjaniPortrait=false}:{mentor?:string;jurjaniPortrait?:boolean;onMode:(mode:'public'|'setup'|'session')=>void}){
   const [status,setStatus]=useState<Status|null>(null)
   const [loadFailed,setLoadFailed]=useState(false)
   const [level,setLevel]=useState<View['level']>('foundation')
@@ -80,7 +81,7 @@ export function GuidedQa({mentor,onMode}:{mentor?:string;onMode:(mode:'public'|'
           <option value="foundation">تأسيسي · اقتراح قراءة</option><option value="advanced">متقدم · تعليل قراءة بديلة</option></select></label>}
         <button className="primary-button mt-4" disabled={busy||status.openUncertain} onClick={()=>run('/start',{epoch:status.epoch,mentor,level:status.fixtureMode?'foundation':level})}>ابدأ التمرين المحدد</button></>}
     </div>:<>
-      <div className={styles.intro}><div><h1>مجلس {name}</h1><p>{current.objective}</p></div>
+      <div className={styles.intro}><div className="flex min-w-0 items-center gap-3">{jurjaniPortrait && current.mentor==='al-jurjani' && <span className="mentor-orange flex h-20 w-16 shrink-0 items-center justify-center overflow-hidden rounded-xl"><MentorPortrait /></span>}<div className="min-w-0"><h1>مجلس {name}</h1><p>{current.objective}</p></div></div>
         <Link href={staging?"/assistant/":"/assistant/?local=1"} className="secondary-button">العودة إلى المساعد</Link></div>
       <div className={styles.workspace}><aside className={styles.sidebar}>
         <h2 className="font-semibold">مسار المجلس</h2>
