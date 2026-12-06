@@ -20,7 +20,7 @@ export function registerGuidedMajlis(app:FastifyInstance,authorize:(req:FastifyR
   registerScopedGuidedMajlis(app,req=>{authorize(req);return {owner,epoch:epoch(),guided}})
 }
 
-export function registerScopedGuidedMajlis(app:FastifyInstance,resolveScope:(req:FastifyRequest)=>GuidedScope,syntheticAssessmentTransport?:CompletionTransport){
+export function registerScopedGuidedMajlis(app:FastifyInstance,resolveScope:(req:FastifyRequest)=>GuidedScope,syntheticAssessmentTransport?:CompletionTransport,inputGuard?:Parameters<typeof guidedSession>[4]){
   const prefix='/__jalees/majlis'
   const token={type:'string',minLength:1,maxLength:80}
   const revision={type:'integer',minimum:0}
@@ -37,7 +37,7 @@ export function registerScopedGuidedMajlis(app:FastifyInstance,resolveScope:(req
     const {guided,owner,persistence,signal}=check(req,req.body.epoch)
     if(guided.session || guided.busy || guided.openUncertain)throw new Failure(409)
     if(syntheticAssessmentTransport&&persistence)throw new Failure(403)
-    const next=guidedSession(owner,req.body.mentor,req.body.level,syntheticAssessmentTransport)
+    const next=guidedSession(owner,req.body.mentor,req.body.level,syntheticAssessmentTransport,inputGuard)
     if(persistence){
       guided.busy=true
       try{
