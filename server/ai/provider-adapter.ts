@@ -40,10 +40,19 @@ function cancelled(signal:AbortSignal){
  * This wrapper alone does not certify an injected transport as offline or an output as truthful.
  */
 export function createProviderAdapter(transport:CompletionTransport,limits:Partial<Limits>={}):Provider{
+  return boundedProviderAdapter(transport,limits,4500)
+}
+
+/** Explicitly isolated synthetic QA profile; never selected from runtime environment. */
+export function createLocalTrialAdapter(transport:CompletionTransport,limits:Partial<Limits>={}):Provider{
+  return boundedProviderAdapter(transport,limits,10000)
+}
+
+function boundedProviderAdapter(transport:CompletionTransport,limits:Partial<Limits>,maxTimeout:number):Provider{
   const config={...defaults,...limits}
   if(typeof transport!=='function'||Object.keys(config).length!==4||
      ![config.timeoutMs,config.inputBytes,config.outputBytes,config.maxTokens].every(n=>Number.isSafeInteger(n)&&n>0)||
-     config.timeoutMs>4500||config.inputBytes>16384||config.outputBytes>4096||config.maxTokens>512)
+     config.timeoutMs>maxTimeout||config.inputBytes>16384||config.outputBytes>4096||config.maxTokens>512)
     throw Error('Invalid completion boundary limits')
   return async(messages,maxTokens,parent)=>{
     if(parent.aborted)throw cancelled(parent)
