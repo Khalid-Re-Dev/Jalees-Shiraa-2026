@@ -10,3 +10,6 @@ This is a controlled fixture pilot, not a general intent classifier. Compound or
 
 ## Tests
 Pipeline and protected Fastify HTTP injection with actual compiled synthetic index, no external fetch. Verify social/no evidence/no calls, grammar clarification and exact fixture continuation, distinct responses across seven domains, bounded followup, unsupported topic, isolation, cancellation/policy/replay, non-synthetic rejection, client decoding. CI pending at commit.
+
+## Correction — normalized Arabic intent rules
+Candidate 498bf28 failed both CI workflows on the first river fixture: normalization folds ى to ي but intent patterns retained معنى. Align patterns with normalization; also explicitly return clarification for domain ties and use a distinct light-specific fixture response so its expansion is not identical. Added regressions; no test thresholds relaxed. New CI pending.

@@ -255,3 +255,6 @@ Baseline df576b4 CI 2/2, 115 tests. New independent branch feat/ai-07b-provider-
 
 ## AI-07B.2 — bounded conversational intelligence candidate
 Baseline a0cdeb1 CI 2/2. Added general synthetic-only intent planning, local social and clarification replies, fixed pending grammar marker and bounded contextual followup, seven domain-specific scripted fixture explanations. Candidate protected staging uses provider adapter and synthetic pilot; legacy defaults and guided council unchanged. Client accepts social response kind. New pipeline and protected Fastify injection tests; no network provider or real knowledge, no deploy, DB or dependency change. See docs/AI-07B-CONVERSATION.md. CI pending; semantic evaluation and actual human knowledge approval remain open.
+
+## Correction — normalized Arabic intent rules
+Candidate 498bf28 failed both CI workflows on the first river fixture: normalization folds ى to ي but intent patterns retained معنى. Align patterns with normalization; also explicitly return clarification for domain ties and use a distinct light-specific fixture response so its expansion is not identical. Added regressions; no test thresholds relaxed. New CI pending.

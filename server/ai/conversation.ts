@@ -1,5 +1,5 @@
 import { normalize } from '../../src/lib/jalees/education.ts'
-import { isDomain } from './context.ts'
+import { isDomain,routeGeneral } from './context.ts'
 import type { Domain } from './context.ts'
 import { isFollowup } from './dialogue.ts'
 import type { Provider,State,Reply } from './dialogue.ts'
@@ -15,12 +15,12 @@ const local=(kind:string,text:string,preserveHistory=false,pending?:'grammar-sen
 const unavailable=()=>local('insufficient_knowledge','المحتوى التجريبي الحالي لا يكفي للإجابة عن هذا السؤال. جرّب سؤالًا عن أحد الأمثلة المعروضة.')
 // Deliberately bounded fixture intents, not a general Arabic semantic classifier.
 const supported:ReadonlyArray<{domain:Domain;pattern:RegExp}>=[
-  {domain:'literature',pattern:/^(?:ما معنى النهر في المشهد|ما الذي توحي به حركه النهر في هذا المشهد|ما معنى ضوء الصباح في النص|ماذا توحي حركه النهر)$/},
+  {domain:'literature',pattern:/^(?:ما معني النهر في المشهد|ما الذي توحي به حركه النهر في هذا المشهد|ما معني ضوء الصباح في النص|ماذا توحي حركه النهر)$/},
   {domain:'grammar',pattern:/^(?:هل الفاعل مرفوع|ما علامه رفع الفاعل في جمله حضر الطالب)$/},
   {domain:'morphology',pattern:/^(?:ما جذر كلمه مكتوب|ما وزن كلمه مكتوب)$/},
   {domain:'rhetoric',pattern:/^(?:ما الفرق بين التشبيه والاستعاره|ما الفرق بين الاستعاره والتشبيه|ما التشبيه|ما الاستعاره)$/},
-  {domain:'poetry',pattern:/^(?:ما معنى القافيه والروي|ما الفرق بين القافيه والروي|ما الروي في القافيه|كيف اعرف القافيه)$/},
-  {domain:'literary-criticism',pattern:/^(?:ما المقصود بالتاويل في النقد الادبي|ما معنى التاويل|كيف ادعم التاويل بدليل)$/},
+  {domain:'poetry',pattern:/^(?:ما معني القافيه والروي|ما الفرق بين القافيه والروي|ما الروي في القافيه|كيف اعرف القافيه)$/},
+  {domain:'literary-criticism',pattern:/^(?:ما المقصود بالتاويل في النقد الادبي|ما معني التاويل|كيف ادعم التاويل بدليل)$/},
   {domain:'arabic-expression',pattern:/^(?:كيف احسن الصياغه والترابط|كيف احسن الصياغه|كيف اتجنب التكرار)$/}
 ]
 const normalized=(text:string)=>normalize(text).replace(/ة/g,'ه').replace(/ى/g,'ي')
@@ -40,7 +40,7 @@ export function planGeneralConversation(state:State,text:string):ConversationPla
     return {kind:'search',domain:'grammar',query:'الفاعل'}
   const match=supported.find(s=>s.pattern.test(n))
   if(match)return {kind:'search',domain:match.domain}
-  // Ambiguous domain ties remain a host clarification (not an inferred answer).
+  if(routeGeneral(text)===null)return local('clarification','هل تقصد جانبًا نحويًا أم بلاغيًا؟ حدد المفهوم الذي تريد مناقشته.')
   return unavailable()
 }
 
@@ -62,7 +62,7 @@ export const syntheticConversationProvider:Provider=async(messages,_maxTokens,si
   if(data.mode!=='general'||data.kind!=='explanation'||!source||!Object.hasOwn(explanations,source.id))throw Error('Unsupported synthetic fixture')
   const variants=explanations[source.id]
   let explanation=variants[isFollowup(data.message)?1:0]
-  if(source.id==='literary-scene'&&normalized(data.message)==='ما معنى ضوء الصباح في النص')explanation=variants[1]
+  if(source.id==='literary-scene'&&normalized(data.message)==='ما معني ضوء الصباح في النص')explanation='يساعد ضوء الصباح على تحديد زمن المشهد كما تصفه العبارة، ويظهر النهر بين الأشجار.'
   // Different wording is not evidence of semantic quality; application still validates source and review shape.
   return {content:JSON.stringify({source:source.id,quote:source.text,explanation})}
 }
