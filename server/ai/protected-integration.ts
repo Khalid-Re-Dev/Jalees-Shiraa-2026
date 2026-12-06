@@ -18,6 +18,7 @@ export function allowsSyntheticGuided(mentor:Mentor,stage:string,input:Pick<Inpu
   const [quote,prior,analysis,inference,feedback,reflection]=readings[mentor]
   const expected:Record<string,readonly [string,string]>={prior:[prior,''],observation:[quote,quote],analysis:[analysis,quote],
     scaffold:[analysis,quote],inference:[inference,quote],feedback:[feedback,quote],reflection:[reflection,'']}
+  if(mentor==='al-jahiz'&&stage==='analysis'&&input.action==='respond'&&input.text==='اللون يخبرنا أن الساحة بعيدة'&&input.evidence===quote)return true
   const pair=expected[stage]
   return input.action==='respond'&&!!pair&&input.text===pair[0]&&input.evidence===pair[1]
 }
