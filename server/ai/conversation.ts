@@ -25,10 +25,16 @@ const supported:ReadonlyArray<{domain:Domain;pattern:RegExp}>=[
   {domain:'arabic-expression',pattern:/^(?:كيف احسن الصياغه والترابط|كيف احسن الصياغه|كيف اتجنب التكرار)$/}
 ]
 const normalized=(text:string)=>normalize(text).replace(/ة/g,'ه').replace(/ى/g,'ي')
+export function localSocialReply(text:string):string|null{
+  const n=normalized(text)
+  if(greeting.test(n))return 'أهلًا بك في جليس! ما السؤال الأدبي أو اللغوي الذي تود مناقشته؟'
+  if(thanks.test(n))return 'على الرحب والسعة. يمكننا مواصلة القراءة متى شئت.'
+  return null
+}
 export function planGeneralConversation(state:State,text:string):ConversationPlan{
   const n=normalized(text)
-  if(greeting.test(n))return local('social','أهلًا بك في جليس! ما السؤال الأدبي أو اللغوي الذي تود مناقشته؟',true,state.pendingClarification)
-  if(thanks.test(n))return local('social','على الرحب والسعة. يمكننا مواصلة القراءة متى شئت.',true,state.pendingClarification)
+  const social=localSocialReply(text)
+  if(social)return local('social',social,true,state.pendingClarification)
   const help=productHelp(text)
   if(help)return local('social',help,true,state.pendingClarification)
   if(bareParse.test(n))return local('clarification','في هذه النسخة التجريبية يمكننا مناقشة المثال «حضر الطالب». هل ترغب في إعراب الفاعل في هذا المثال؟ اكتب الجملة نفسها.',false,'grammar-sentence')

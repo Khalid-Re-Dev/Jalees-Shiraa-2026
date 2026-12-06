@@ -128,6 +128,11 @@ export async function stagingApp({config,root:directory,index,clock=Date.now,ide
         return reply.code(status).type('text/html; charset=utf-8').send(entranceErrorPage(status===429,reason==='active_session'||reason==='grant_consumed'))
       }
     }
+    if(hostedLive&&!entrance){
+      const diagnostic=error instanceof Failure?error.diagnostic:undefined
+      const known=['authentication_failure','model_unavailable','provider_rate_limit','invalid_provider_request','timeout','network_failure','invalid_generation','provider_failure','cancelled']
+      console.warn('JALEES hosted request rejected: '+(diagnostic&&known.includes(diagnostic)?diagnostic:'request_rejected')+' ('+status+')')
+    }
     if(hostedLive&&[408,422,502,503].includes(status))hostedLive.stop()
     reply.code(status).send({kind:status===429?'quota_exhausted':status===408?'timeout':status===502?'invalid_generation':'rejected'})
   })

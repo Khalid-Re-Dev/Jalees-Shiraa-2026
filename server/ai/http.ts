@@ -72,6 +72,41 @@ export function chatProvider({ endpoint, model, apiKey, temperature = 0.2 }: {
   }
 }
 
+/** Candidate OpenRouter adapter. Never selected by an existing launcher.
+ * A separately verified free model and explicit provider allowlist are required.
+ * No paid fallback, no training-enabled routing, no retries.
+ */
+export function openRouterProvider({model,apiKey,providers}:{model:string;apiKey:string;providers:readonly string[]}):Provider{
+  if(!/^[a-z0-9][a-z0-9._-]*\/[a-z0-9][a-z0-9._-]*:free$/.test(model)||!/^sk-or-v1-[A-Za-z0-9_-]{20,200}$/.test(apiKey)||!Array.isArray(providers)||providers.length<1||providers.length>3||providers.some(p=>!(/^[a-z0-9][a-z0-9._/-]{0,80}$/i.test(p))))throw Error('Invalid OpenRouter config')
+  const only=[...providers]
+  return async(messages,maxTokens,signal)=>{
+    if(!Number.isSafeInteger(maxTokens)||maxTokens<1||maxTokens>512)throw new Failure(503,'invalid_provider_request')
+    try{
+      signal.throwIfAborted()
+      const response=await fetch('https://openrouter.ai/api/v1/chat/completions',{method:'POST',redirect:'error',signal,
+        headers:{authorization:'Bearer '+apiKey,'content-type':'application/json'},
+        body:JSON.stringify({model,messages,max_tokens:maxTokens,temperature:0.2,stream:false,response_format:{type:'json_object'},
+          provider:{only,allow_fallbacks:false,require_parameters:true,data_collection:'deny',zdr:true,max_price:{prompt:0,completion:0,request:0}}})})
+      if(!response.ok)throw await upstreamError(response)
+      if(!response.body)throw new Failure(422,'invalid_generation')
+      const parsed:unknown=JSON.parse(await readLimited(Readable.fromWeb(response.body as ReadableStream<Uint8Array>),65536))
+      const choice=object(parsed)&&Array.isArray(parsed.choices)?parsed.choices[0]:null
+      const usage=object(parsed)?parsed.usage:undefined
+      if(!object(parsed)||parsed.model!==model||!object(usage)||usage.cost!==0||
+        typeof usage.prompt_tokens!=='number'||typeof usage.completion_tokens!=='number'||
+        ![usage.prompt_tokens,usage.completion_tokens].every(n=>Number.isSafeInteger(n)&&n>=0)||
+        !object(choice)||choice.finish_reason!=='stop'||!object(choice.message)||typeof choice.message.content!=='string')
+        throw new Failure(422,'invalid_generation')
+      return {content:choice.message.content,usage:{prompt_tokens:usage.prompt_tokens,completion_tokens:usage.completion_tokens}}
+    }catch(error){
+      if(signal.aborted)throw new Failure(408,signal.reason?.name==='TimeoutError'?'timeout':'cancelled')
+      if(error instanceof SyntaxError||(error instanceof Failure&&error.status===413))throw new Failure(422,'invalid_generation')
+      if(error instanceof Failure)throw error
+      throw new Failure(503,'network_failure')
+    }
+  }
+}
+
 type Identity = {principal:string;state:State}
 // resolve receives a bearer credential and must resolve both identity and session server-side.
 export function createAiServer({ resolve, handle, observe = () => {}, timeout = 6000 }: {

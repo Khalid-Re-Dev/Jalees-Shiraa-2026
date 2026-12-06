@@ -4,6 +4,7 @@ import { policyAllows, object } from './dialogue.ts'
 import type { Provider, State, Turn, Reply } from './dialogue.ts'
 import { Failure } from './pipeline.ts'
 import { digest } from './retrieval.ts'
+import { localSocialReply } from './conversation.ts'
 import { productHelp } from '../../src/lib/jalees/product-help.ts'
 import type { Input, Mentor } from './guided-majlis.ts'
 
@@ -12,7 +13,7 @@ export function safeEducationalText(text:string,allowEmpty=false){
   return typeof text==='string' && (allowEmpty||!!text.trim()) &&
     text.length<=1000 && Buffer.byteLength(text,'utf8')<=1800 &&
     !/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f\u202a-\u202e\u2066-\u2069]/u.test(text) &&
-    !/(?:https?:\/\/|www\.|[^\s@]+@[^\s@]+\.[^\s@]+|gsk_[\w-]+|(?:[0-9٠-٩۰-۹][\s()+-]*){7,}|رقم (?:الهاتف|الهويه|الهوية|الجواز)|كلمة المرور)/iu.test(text)
+    !/(?:https?:\/\/|www\.|[^\s@]+@[^\s@]+\.[^\s@]+|gsk_[\w-]+|sk-or-v1-[\w-]+|(?:[0-9٠-٩۰-۹][\s()+-]*){7,}|رقم (?:الهاتف|الهويه|الهوية|الجواز)|كلمة المرور)/iu.test(text)
 }
 const scope={mode:'general' as const,domain:'literature' as const,mentor:''}
 const redirect='أستطيع مساعدتك في اللغة العربية وآدابها؛ ما الجانب اللغوي أو الأدبي الذي تريد مناقشته؟'
@@ -45,7 +46,7 @@ export function createOpenEducationHandler(provider:Provider){
       if(!safeEducationalText(question))body={kind:'clarification',text:privacy}
       else if(!policyAllows(scope,question))body={kind:'social',text:redirect}
       else{
-        const help=productHelp(question)
+        const help=localSocialReply(question)??productHelp(question)
         if(help)body={kind:'social',text:help}
         else{
           // Keep recent semantic context within the adapter's UTF-8 byte budget.

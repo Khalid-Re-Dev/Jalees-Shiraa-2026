@@ -72,7 +72,12 @@ export function AssistantPreview() {
           }
           if(!controller.signal.aborted)dispatch({type:'complete',id:pending.id,attempt:pending.attempt,reply})
         })
-        .catch(()=>{if(!controller.signal.aborted)dispatch({type:'complete',id:pending.id,attempt:pending.attempt,reply:null})})
+        .catch(async()=>{
+          if(localSession.mode==='staging-education'&&!controller.signal.aborted){
+            try{const fresh=decodeSession(await localRequest('status',undefined,controller.signal));if(!controller.signal.aborted)setCurrentBudget(fresh.liveBudget)}catch{/* original failure remains visible */}
+          }
+          if(!controller.signal.aborted)dispatch({type:'complete',id:pending.id,attempt:pending.attempt,reply:null})
+        })
       return ()=>controller.abort()
     }
     const timer = window.setTimeout(() => {
@@ -120,7 +125,7 @@ export function AssistantPreview() {
         <Link href="/library/" prefetch={false} className="secondary-button">مكتبة النصوص والمراجع</Link>
       </div>
       <p className={styles.notice}><Icon name="shield" /> {local ? (localSession ? localLabel+(openEducation?' — اكتب سؤالًا حرًا في اللغة والأدب. تُرسل الأمثلة غير الشخصية إلى Groq.':dynamicMock?' — المعرفة التجريبية محدودة بأمثلة معينة؛ ليست خدمة إعراب أو محادثة عامة.':' — تجربة بأسئلة اصطناعية محددة فقط.')+' للبالغين فقط. لا تدخل بيانات شخصية أو بيانات طلاب.' : 'جارٍ التحقق من جلسة الاختبار…') : 'معاينة محلية ببيانات اصطناعية وردود معدّة للاختبار. لا يوجد اتصال حي بالنموذج، ولا تُحفظ رسائلك أو تُرسل إلى خادم.'}</p>
-      {openEducation&&(currentBudget??localSession?.liveBudget)&&<p role="status" className={styles.notice}>الاستدعاءات المتبقية: {(currentBudget??localSession?.liveBudget)?.remaining}</p>}
+      {openEducation&&(currentBudget??localSession?.liveBudget)&&<p role="status" className={styles.notice}>الاستدعاءات المتبقية: {(currentBudget??localSession?.liveBudget)?.remaining}{(currentBudget??localSession?.liveBudget)?.stopped?' · توقفت الاستدعاءات الحية؛ لا يعني ذلك نفاد الرصيد.':''}</p>}
       {openEducation && <p className={styles.notice}>الشرح العام مولّد وقد يخطئ؛ المراجع في المكتبة للقراءة والتحقق وليست إسنادًا تلقائيًا. لا تستخدم بيانات طلاب أو معلومات شخصية.</p>}
       {live && !openEducation && <p className={styles.notice}>تجربة حقيقية محدودة بأسئلة ثابتة ونصوص اصطناعية، دون حسابات أو حفظ دائم. قد تنتهي الميزانية قبل اكتمال المسارين. لا تُعد التشغيل أو المحاولة دون اعتماد جديد.</p>}
       {delivery && <p className={styles.notice}>هذه بروفة دون اتصال بخدمة Groq، بسقف 10 استدعاءات محاكية لكل تشغيل. أعد تشغيل البروفة من الطرفية قبل استعراض رحلة المجلس كاملة.</p>}

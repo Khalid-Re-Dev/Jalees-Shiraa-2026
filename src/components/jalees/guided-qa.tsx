@@ -81,7 +81,7 @@ export function GuidedQa({mentor,onMode,jurjaniPortrait=false}:{mentor?:string;j
   const field='block w-full rounded-xl border border-[var(--line)] bg-[var(--paper)] p-3 text-[var(--ink)]'
   return <section aria-label="مجلس تدريبي اصطناعي" className="mx-auto my-8 max-w-5xl leading-8">
     <p className={styles.notice}>{live?(staging?'تقييم حي محمي عبر الإنترنت · Groq':'تقييم حي محمي عبر Groq'):staging?'محاكاة تعليمية محمية عبر الإنترنت':'محاكاة تعليمية محلية'} للبالغين · النصوص والتمارين اصطناعية. استخدم أمثلة تدريبية فقط.</p>
-    {status.openEducation&&status.liveBudget&&<p role="status" className={styles.notice}>الاستدعاءات المتبقية: {status.liveBudget.remaining}{status.liveBudget.stopped?' · انتهت ميزانية التجربة.':''}</p>}
+    {status.openEducation&&status.liveBudget&&<p role="status" className={styles.notice}>الاستدعاءات المتبقية: {status.liveBudget.remaining}{status.liveBudget.stopped?(status.liveBudget.remaining===0?' · انتهت ميزانية التجربة.':' · توقفت الاستدعاءات الحية بعد فشل أو انتهاء التفويض.'):''}</p>}
     {status.openEducation&&<p className={styles.notice}>اكتب قراءتك الخاصة للنص التدريبي. التقييم من Groq تجريبي وليس حكمًا علميًا على الطالب؛ لا تدخل بيانات شخصية.</p>}
     {status.fixtureMode && <p className={styles.notice}>{live?'اختبار حي بأسئلة ثابتة، والتقييم تجريبي لا يمثل حكمًا علميًا على الطالب. استخدم المثال المحدد فقط.':'بروفة اصطناعية محددة · استخدم المثال التدريبي في كل مرحلة. التقييم محاكى ولا يمثل حكمًا علميًا على الطالب.'}</p>}
     {live?<LivePreviewExit/>:staging&&<form action="/__jalees/logout" method="post"><button className="secondary-button" type="submit">إنهاء الاختبار وتسجيل الخروج</button></form>}

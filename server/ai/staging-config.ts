@@ -8,7 +8,7 @@ export function readStagingConfig(env: NodeJS.ProcessEnv) {
       env.AI_ADULT_SYNTHETIC_TEST !== 'true' ||
       env.CI || env.NODE_ENV === 'test' ||
       env.AI_LOCAL_ASSISTANT || env.AI_LOCAL_DYNAMIC_MOCK || env.AI_INTERNAL_TEST ||
-      env.AI_INTERNAL_TOKEN || env.AI_INDEX || env.GROQ_API_KEY || env.GROQ_MODEL ||
+      env.AI_INTERNAL_TOKEN || env.AI_INDEX || env.GROQ_API_KEY || env.GROQ_MODEL || env.OPENROUTER_API_KEY || env.OPENROUTER_MODEL || env.JALEES_COMMITTEE_DEMO ||
       Object.keys(env).some(k=>/^(?:JALEES_LIVE_PREVIEW|JALEES_HOSTED_LIVE)/.test(k)&&!!env[k])) return invalid()
   return readStagingNetworkConfig(env)
 }
