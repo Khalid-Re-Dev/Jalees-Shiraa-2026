@@ -10,3 +10,6 @@ The new evaluation path is only explicitly injected by trusted synthetic test co
 
 ## QA
 New six tests exercise complete progression, paraphrases without required anchor, five labels, evidence/policy/copy/repetition/replay, malformed bindings and extra fields, recheck disagreement, cancellation, checkpoint callback, protected Fastify route with no external fetch. Previous tests retained. New CI pending at commit. Next: AI-07B.4 provider selection/privacy/cost feasibility and separately approved synthetic-only live trial; no real knowledge or student data before genuine review. Existing hosted security, UX, retention and restore gates remain.
+
+## Correction and extended regression
+Candidate 1e99fc7 failed the evidence/policy regression because its test expected analysis after a third unsuccessful attempt (two missing/invalid evidence attempts followed by a copied span); the engine intentionally enters scaffold, not inference. Updated the assertion to explicitly check analysis, analysis, scaffold, scaffold in that sequence, still requiring zero evaluator calls. Added observation with a literal but irrelevant span and incomplete reflection regression. Reflection nonaccept feedback now asks for a transferable strategy instead of suggesting a quote, consistent with the stage. New CI pending; no deployment.

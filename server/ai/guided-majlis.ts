@@ -65,7 +65,7 @@ async function assessReading(s:State,text:string,quote:string,publicText:string,
     passage:publicText,objective:s.objective,question:question(s),response:text,evidence:stage==='reflection'?'':quote,
     previousReading:s.notes.scaffold??s.notes.analysis??'',previousInference:s.notes.inference??''},signal)
   if(verdict==='accept')return true
-  s.message=assessmentFeedback(verdict)
+  s.message=stage==='reflection'?'اذكر خطوة عملية يمكنك تطبيقها عند قراءة نص جديد.':assessmentFeedback(verdict)
   if(stage==='analysis'&&s.stageAttempts>1)s.stage='scaffold'
   return false
 }

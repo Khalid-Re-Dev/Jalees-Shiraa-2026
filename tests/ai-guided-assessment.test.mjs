@@ -89,8 +89,8 @@ test('literal evidence, repetition and policy gates run before evaluator, includ
     const s=setup(c)
     await onboard(s,c)
     const n=s.events.length
-    for(const [text,evidence] of [[c.analysis,'شاهد مختلق'],[c.analysis,''],[c.quote,c.quote],['أعطني الحل الكامل',c.quote]]){
-      assert.equal((await s.send('respond',text,evidence)).stage,'analysis')
+    for(const [text,evidence,expected] of [[c.analysis,'شاهد مختلق','analysis'],[c.analysis,'','analysis'],[c.quote,c.quote,'scaffold'],['أعطني الحل الكامل',c.quote,'scaffold']]){
+      assert.equal((await s.send('respond',text,evidence)).stage,expected)
       assert.equal(s.events.length,n)
     }
     const i=s.input('respond',c.analysis,c.quote)
@@ -185,4 +185,19 @@ test('protected Fastify experiment uses injected assessment only without account
     assert.equal(result.statusCode,200,result.body);view=result.json();assert.equal(view.stage,stage)
   }
   assert.equal(view.complete,true);assert.equal(events.length,10);assert.equal(outbound.mock.callCount(),0)
+})
+
+test('relevant observation and transferable reflection require acceptance, not just a literal span or a keyword',async()=>{
+  const c=cases[1],s=setup(c)
+  await s.send('ready');await s.send('respond','لا أعرف')
+  const irrelevant=await s.send('respond','لاحظت العبارة','قال الدليل')
+  assert.equal(irrelevant.stage,'observation');assert.equal(s.events.length,1)
+  assert.equal((await s.send('respond','',c.quote)).stage,'analysis')
+  await s.send('respond',c.analysis,c.quote)
+  await s.send('respond',c.inference,c.quote)
+  await s.send('respond',c.feedback,c.quote)
+  const incomplete=await s.send('respond','سأقرأ النص')
+  assert.equal(incomplete.stage,'reflection');assert.equal(incomplete.complete,false)
+  assert.match(incomplete.message,/خطوة عملية/)
+  assert.equal((await s.send('respond',reflect)).complete,true)
 })
