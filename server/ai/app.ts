@@ -16,8 +16,9 @@ const hash = (text:string) => createHash('sha256').update(text).digest()
 type Options = { index: ReturnType<typeof loadIndex>; token:string; provider:Provider; lesson:string; mentor:string; exerciseId?:string; fixedPrompts?:boolean;
   perMinute?:number; metrics?: (sample:Record<string,number|string|boolean|null>)=>void }
 
-export function createInternalPipeline(options: Pick<Options,'index'|'provider'|'perMinute'|'metrics'>) {
-  return createPipeline({...options, policy:({principal}) => ({allow:principal === 'internal-tester'}),
+export function createInternalPipeline(options: Pick<Options,'index'|'provider'|'perMinute'|'metrics'>, profile:'standard'|'local-trial'='standard') {
+  if(profile==='local-trial' && !options.index.syntheticOnly) throw Error('Local trial requires synthetic knowledge')
+  return createPipeline({...options, timeout:profile==='local-trial'?25000:4500, policy:({principal}) => ({allow:principal === 'internal-tester'}),
     inputBudget:16384,inputTokens:4096,outputBudget:512,outputBytes:4096,
     countTokens:text => Buffer.byteLength(text,'utf8')})
 }
