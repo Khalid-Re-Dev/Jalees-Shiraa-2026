@@ -39,13 +39,14 @@ export function AssistantPreview() {
   const full = turns.length >= previewMaxTurns
   const needsReset = local && !!localSession && localSession.revision!==0
   const unresolved = local && (last?.status==='failed' || last?.status==='cancelled')
-  const blocked = local && (!localSession || localError || resetting || needsReset || unresolved || localSession.openUncertain)
+  const blocked = local && (localSession?.liveBudget?.stopped || !localSession || localError || resetting || needsReset || unresolved || localSession.openUncertain)
   const staging=localSession?.mode==='staging-mock'
   const dynamicMock=localSession?.mode==='dynamic-mock'||staging
   const delivery=localSession?.mode==='delivery-mock'
-  const promptAllowed=delivery?allowedDeliveryPrompt:allowedLocalPrompt
+  const live=localSession?.mode==='protected-groq'
+  const promptAllowed=delivery||live?allowedDeliveryPrompt:allowedLocalPrompt
   const restricted=local && !dynamicMock
-  const localLabel=delivery?'عرض محلي محمي · محاكاة متكاملة':staging?'محاكاة محمية عبر الإنترنت':dynamicMock?'محاكاة محلية ديناميكية':localSession?.mode==='groq'?'اختبار حي · Groq':'اختبار محلي · مزود محاكى'
+  const localLabel=live?'اختبار حي محمي · Groq':delivery?'عرض محلي محمي · محاكاة متكاملة':staging?'محاكاة محمية عبر الإنترنت':dynamicMock?'محاكاة محلية ديناميكية':localSession?.mode==='groq'?'اختبار حي · Groq':'اختبار محلي · مزود محاكى'
   const expression = mascotFor(pending ? 'sending' : last?.status === 'failed' ? 'provider_error' :
     last?.status === 'accepted' && last.reply?.kind === 'explanation' ? 'accepted' :
     last?.reply?.kind==='clarification'?'clarification':'ready')
@@ -102,14 +103,15 @@ export function AssistantPreview() {
           <h1>مساعد جليس</h1>
           <p>رفيقك في اللغة العربية والأدب.</p>
         </div>
-        <Link href={(dynamicMock&&!staging)||delivery?"/majlis/?local=1":"/majlis/"} prefetch={false} className="secondary-button">
+        <Link href={(dynamicMock&&!staging)||delivery||live?"/majlis/?local=1":"/majlis/"} prefetch={false} className="secondary-button">
           <Icon name="book" /> اختر جليسك
         </Link>
       </div>
       <p className={styles.notice}><Icon name="shield" /> {local ? (localSession ? localLabel+(dynamicMock?' — اكتب سؤالًا اصطناعيًا من إنشائك. الإجابات محاكاة للاختبار.':' — تجربة بأسئلة اصطناعية محددة فقط.')+' للبالغين فقط. لا تدخل بيانات شخصية أو بيانات طلاب.' : 'جارٍ التحقق من جلسة الاختبار…') : 'معاينة محلية ببيانات اصطناعية وردود معدّة للاختبار. لا يوجد اتصال حي بالنموذج، ولا تُحفظ رسائلك أو تُرسل إلى خادم.'}</p>
+      {live && <p className={styles.notice}>تجربة حقيقية محدودة بأسئلة ثابتة ونصوص اصطناعية، دون حسابات أو حفظ دائم. قد تنتهي الميزانية قبل اكتمال المسارين. لا تُعد التشغيل أو المحاولة دون اعتماد جديد.</p>}
       {delivery && <p className={styles.notice}>هذه بروفة دون اتصال بخدمة Groq، بسقف 10 استدعاءات محاكية لكل تشغيل. أعد تشغيل البروفة من الطرفية قبل استعراض رحلة المجلس كاملة.</p>}
       {local && localError && <p role="alert" className={styles.notice}>تعذّر الوصول إلى جلسة الاختبار. أعد تحميل الصفحة، وسجّل الدخول مجددًا إذا انتهت صلاحية جلسة الاختبار عبر الإنترنت.</p>}
-      {staging && <form action="/__jalees/logout" method="post"><button className="secondary-button" type="submit">إنهاء الاختبار وتسجيل الخروج</button></form>}
+      {(staging||live) && <form action="/__jalees/logout" method="post"><button className="secondary-button" type="submit">إنهاء الاختبار وتسجيل الخروج</button></form>}
       {staging && localSession?.progressAvailable && <ProgressArchive key={localSession.epoch}/>}
       {localSession?.openUncertain && <p role="alert" className={styles.notice}>تعذّر تأكيد إنشاء سجل التقدم. لن نكرر الإنشاء تلقائيًا. راجع التقدم المحفوظ ثم ابدأ محادثة جديدة أو سجّل الدخول مجددًا.</p>}
       {needsReset && <p className={styles.notice}>توجد جلسة سابقة على الخادم. ابدأ محادثة جديدة قبل إرسال الأسئلة.</p>}
@@ -122,7 +124,7 @@ export function AssistantPreview() {
           </div>
           <div className={styles.suggestions}>
             <h3>بدايات للتجربة</h3>
-            {(delivery?deliveryPrompts:local?[...localPrompts,localFollowup]:previewPrompts).map(prompt => (
+            {(delivery||live?deliveryPrompts:local?[...localPrompts,localFollowup]:previewPrompts).map(prompt => (
               <button key={prompt} type="button" disabled={!!pending || full || blocked} onClick={() => send(prompt)}>
                 <Icon name="sparkle" /><span>{prompt}</span><Icon name="arrow" />
               </button>
@@ -172,8 +174,8 @@ export function AssistantPreview() {
                       </details>}
                     </>}
                     {(turn.status === 'failed' || turn.status === 'cancelled') && <>
-                      <p>{turn.status === 'failed' ? 'تعذّر إكمال الطلب. يمكنك إعادة المحاولة.' : (local?'أوقفت انتظار الرد. يمكنك إعادة المحاولة أو بدء محادثة جديدة.':'أوقفت الطلب قبل اكتماله.')}</p>
-                      {turn.id === last?.id && <button type="button" className="secondary-button" disabled={local && (resetting || localError || !localSession || needsReset || localSession.openUncertain)} onClick={() => dispatch({ type: 'retry' })}>إعادة المحاولة</button>}
+                      <p>{turn.status === 'failed' ? (live?'تعذّر إكمال الطلب. أوقف التجربة وراجع المشرف.':'تعذّر إكمال الطلب. يمكنك إعادة المحاولة.') : (local?'أوقفت انتظار الرد. يمكنك إعادة المحاولة أو بدء محادثة جديدة.':'أوقفت الطلب قبل اكتماله.')}</p>
+                      {!live && turn.id === last?.id && <button type="button" className="secondary-button" disabled={local && (resetting || localError || !localSession || needsReset || localSession.openUncertain)} onClick={() => dispatch({ type: 'retry' })}>إعادة المحاولة</button>}
                     </>}
                   </div>
                 </div>
@@ -182,7 +184,7 @@ export function AssistantPreview() {
           </div>
           <form className={styles.composer} onSubmit={event => { event.preventDefault(); send(draft) }}>
             <label htmlFor="assistant-message">سؤالك الأدبي</label>
-            <textarea id="assistant-message" ref={composer} value={draft} rows={3} maxLength={previewLimit}
+            <textarea id="assistant-message" ref={composer} value={draft} readOnly={live} rows={3} maxLength={previewLimit}
               onChange={event => setDraft(event.target.value)}
               onKeyDown={event => {
                 if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
@@ -195,7 +197,7 @@ export function AssistantPreview() {
               {pending ? <button type="button" className="secondary-button" onClick={() => dispatch({ type: 'cancel' })}><Icon name="close" className="size-4" /> إيقاف</button>
                 : <button type="submit" className="primary-button" disabled={!draft.trim() || full || blocked || (restricted&&!promptAllowed(draft.trim()))}>إرسال <Icon name="arrow" className="size-4" /></button>}
             </div>
-            <p id="assistant-composer-note" className={styles.small}>{full ? 'ابدأ محادثة جديدة لمتابعة التجربة.' : local ? (unresolved?'أعد المحاولة أو ابدأ محادثة جديدة قبل إرسال سؤال آخر.':dynamicMock?'اكتب سؤالًا اصطناعيًا فقط.':'اختر أحد الأسئلة الاصطناعية المحددة. لا تدخل بيانات شخصية.') : 'معاينة غير متصلة بالذكاء الاصطناعي · لا تدخل بيانات شخصية.'}</p>
+            <p id="assistant-composer-note" className={styles.small}>{full ? 'ابدأ محادثة جديدة لمتابعة التجربة.' : local ? (unresolved?(live?'توقف عن المحاولة وراجع المشرف.':'أعد المحاولة أو ابدأ محادثة جديدة قبل إرسال سؤال آخر.'):dynamicMock?'اكتب سؤالًا اصطناعيًا فقط.':'اختر أحد الأسئلة الاصطناعية المحددة. لا تدخل بيانات شخصية.') : 'معاينة غير متصلة بالذكاء الاصطناعي · لا تدخل بيانات شخصية.'}</p>
           </form>
         </section>
       </div>

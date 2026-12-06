@@ -11,7 +11,7 @@ import { syntheticGuidedExample } from '@/lib/jalees/synthetic-demo'
 import type { guidedSession, Action } from '../../../server/ai/guided-majlis'
 
 type View=ReturnType<ReturnType<typeof guidedSession>['snapshot']>
-type Status={epoch:string;current:View|null;objectives:Record<string,string>;openUncertain?:boolean;fixtureMode?:true}
+type Status={epoch:string;current:View|null;objectives:Record<string,string>;openUncertain?:boolean;fixtureMode?:true;liveBudget?:{remaining:number;stopped:boolean}}
 const labels={rapport:'التعارف',prior:'المعرفة السابقة',observation:'الملاحظة',analysis:'التحليل',scaffold:'المساندة',inference:'الاستنتاج',feedback:'المراجعة',reflection:'التأمل'}
 async function request<T>(path:string,body?:object,signal?:AbortSignal):Promise<T>{
   if(location.origin!==localOrigin && !isStagingOrigin(location.origin))throw Error('QA transport disabled')
@@ -43,6 +43,7 @@ export function GuidedQa({mentor,onMode,jurjaniPortrait=false}:{mentor?:string;j
     <button className="secondary-button" onClick={()=>location.assign('/__jalees/login')}>صفحة الدخول</button>
   </div>:null
   const staging=isStagingOrigin(location.origin)
+  const live=!!status.liveBudget
   const current=status.current
   const sample=status.fixtureMode&&current?syntheticGuidedExample(current.mentor,current.stage):null
   async function run(path:string,body:object){
@@ -57,7 +58,7 @@ export function GuidedQa({mentor,onMode,jurjaniPortrait=false}:{mentor?:string;j
       }
       else setStatus({...status,current:await request<View>(path,body,c.signal)})
       setRetry(null);setText('');setQuote('')
-    }catch{setError(path==='/start'?'تعذّر تأكيد إنشاء المجلس. حدّث الحالة قبل البدء مجددًا.':'تعذّر تأكيد الطلب. أعد المحاولة أو حدّث حالة المجلس.')
+    }catch{setError(live?'توقفت التجربة أو تعذّر تأكيد الطلب. لا تكرر المحاولة؛ راجع المشرف.':path==='/start'?'تعذّر تأكيد إنشاء المجلس. حدّث الحالة قبل البدء مجددًا.':'تعذّر تأكيد الطلب. أعد المحاولة أو حدّث حالة المجلس.')
       if(path==='/start'&&!c.signal.aborted){try{const fresh=await request<Status>('',undefined,c.signal);if(!c.signal.aborted)setStatus(fresh)}catch{/* user can reload */}}
     }
     finally{setBusy(false);controller.current=null}
@@ -70,9 +71,9 @@ export function GuidedQa({mentor,onMode,jurjaniPortrait=false}:{mentor?:string;j
   const expression=mascotFor(error?'provider_error':busy?'sending':last?.event??'ready')
   const field='block w-full rounded-xl border border-[var(--line)] bg-[var(--paper)] p-3 text-[var(--ink)]'
   return <section aria-label="مجلس تدريبي اصطناعي" className="mx-auto my-8 max-w-5xl leading-8">
-    <p className={styles.notice}>{staging?'محاكاة تعليمية محمية عبر الإنترنت':'محاكاة تعليمية محلية'} للبالغين · النصوص والتمارين اصطناعية. استخدم أمثلة تدريبية فقط.</p>
-    {status.fixtureMode && <p className={styles.notice}>بروفة اصطناعية محددة · استخدم المثال التدريبي في كل مرحلة. التقييم محاكى ولا يمثل حكمًا علميًا على الطالب.</p>}
-    {staging && <form action="/__jalees/logout" method="post"><button className="secondary-button" type="submit">إنهاء الاختبار وتسجيل الخروج</button></form>}
+    <p className={styles.notice}>{live?'تقييم حي محمي عبر Groq':staging?'محاكاة تعليمية محمية عبر الإنترنت':'محاكاة تعليمية محلية'} للبالغين · النصوص والتمارين اصطناعية. استخدم أمثلة تدريبية فقط.</p>
+    {status.fixtureMode && <p className={styles.notice}>{live?'اختبار حي بأسئلة ثابتة، والتقييم تجريبي لا يمثل حكمًا علميًا على الطالب. استخدم المثال المحدد فقط.':'بروفة اصطناعية محددة · استخدم المثال التدريبي في كل مرحلة. التقييم محاكى ولا يمثل حكمًا علميًا على الطالب.'}</p>}
+    {(staging||live) && <form action="/__jalees/logout" method="post"><button className="secondary-button" type="submit">إنهاء الاختبار وتسجيل الخروج</button></form>}
     {status.openUncertain && <div role="alert" className={styles.notice}>تعذّر تأكيد إنشاء سجل المجلس. لن نكرر الإنشاء تلقائيًا. راجع التقدم المحفوظ في المساعد وابدأ محادثة جديدة.<Link href="/assistant/" className="secondary-button">العودة إلى المساعد</Link></div>}
     {!current?<div className={styles.sidebar}>
       <h2 className="text-xl font-semibold">{name?'إعداد مجلس '+name:'اختر جليسك لبدء التمرين'}</h2>
@@ -113,6 +114,6 @@ export function GuidedQa({mentor,onMode,jurjaniPortrait=false}:{mentor?:string;j
         </div></div></div>
     </>}
     {busy && <button className="secondary-button" onClick={()=>controller.current?.abort()}>إلغاء الانتظار</button>}
-    {error && <div role="alert">{error} {retry && <button onClick={()=>retry && run('/turn',retry)}>إعادة المحاولة</button>} <button onClick={()=>location.reload()}>تحديث الحالة</button></div>}
+    {error && <div role="alert">{error} {retry && !live && <button onClick={()=>retry && run('/turn',retry)}>إعادة المحاولة</button>} <button onClick={()=>location.reload()}>تحديث الحالة</button></div>}
   </section>
 }

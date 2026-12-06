@@ -154,10 +154,10 @@ async function apply(s:State,i:Input,signal:AbortSignal,evaluate?:GuidedEvaluato
 }
 
 // One authenticated local operator. Reset discards the object, including replay data.
-export function guidedSession(owner:string,mentor:Mentor,level:Level='foundation',syntheticAssessmentTransport?:CompletionTransport,inputGuard?:(mentor:Mentor,stage:string,input:Input)=>boolean){
+export function guidedSession(owner:string,mentor:Mentor,level:Level='foundation',syntheticAssessmentTransport?:CompletionTransport,inputGuard?:(mentor:Mentor,stage:string,input:Input)=>boolean,profile:'standard'|'local-trial'='standard'){
   if(!owner || !Object.hasOwn(exercises,mentor) || !['foundation','advanced'].includes(level))throw new Failure(403)
   const e=exercises[mentor]
-  const evaluate=syntheticAssessmentTransport?createGuidedEvaluator(syntheticAssessmentTransport):undefined
+  const evaluate=syntheticAssessmentTransport?createGuidedEvaluator(syntheticAssessmentTransport,profile):undefined
   let state:State={owner,mentor,session:randomUUID(),exercise:e.id,lesson:e.lesson,level,objective:e.objective,
     stage:'rapport',revision:0,attempts:0,stageAttempts:0,hintLevel:0,hintsUsed:0,complete:false,transcript:[],completed:[],evidence:[],notes:{},message:''}
   let last:{id:string;hash:string}|undefined

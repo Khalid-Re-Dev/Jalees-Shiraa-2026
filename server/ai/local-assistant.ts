@@ -14,6 +14,8 @@ import { Failure, session, createPipeline } from './pipeline.ts'
 import { configuredProvider, mockProvider } from './providers.ts'
 import type { Provider } from './dialogue.ts'
 import { createProtectedSyntheticIntegration, deliveryPreviewProvider, allowsSyntheticGeneral, allowsSyntheticGuided } from './protected-integration.ts'
+import { prepareLivePreview } from './live-preview.ts'
+import type { LivePreviewRuntime } from './live-preview.ts'
 import { allowedLocalPrompt, localOrigin } from '../../src/lib/jalees/local-assistant.ts'
 
 const host = new URL(localOrigin).host
@@ -28,7 +30,7 @@ const mime:Record<string,string> = {
 }
 const epochSchema={type:'string',pattern:'^[a-f0-9]{32}$'}
 type Message={epoch:string;id:string;revision:number;text:string}
-type Options={root:string;index:ReturnType<typeof loadIndex>;provider:Provider;mode:'mock'|'groq';dynamicMock?:boolean;deliveryPreview?:boolean;metrics?:(sample:Record<string,number|string|boolean|null>)=>void}
+type Options={root:string;index:ReturnType<typeof loadIndex>;provider:Provider;mode:'mock'|'groq';dynamicMock?:boolean;deliveryPreview?:boolean;livePreview?:LivePreviewRuntime;metrics?:(sample:Record<string,number|string|boolean|null>)=>void}
 
 /** Single-operator, synthetic-only loopback QA server; not a production auth mechanism. */
 export async function localAssistantApp(options:Options){
@@ -36,21 +38,25 @@ export async function localAssistantApp(options:Options){
   if(options.dynamicMock && (options.mode!=='mock' || options.provider!==mockProvider))
     throw Error('Dynamic input requires the built-in mock provider')
   if(options.deliveryPreview&&(options.mode!=='mock'||options.dynamicMock||options.provider!==mockProvider))throw Error('Delivery rehearsal requires built-in mock only')
+  if(options.livePreview&&(options.mode!=='groq'||options.dynamicMock||options.deliveryPreview||options.provider!==options.livePreview.provider))throw Error('Invalid protected live preview configuration')
   const root=await realpath(options.root)
   if(!(await stat(join(root,'assistant','index.html'))).isFile()) throw Error('Build the static assistant first')
   const app=Fastify({logger:false,bodyLimit:8192,requestTimeout:8000,connectionTimeout:10000,
     ajv:{customOptions:{removeAdditional:false,coerceTypes:false}}})
   const grant=nonce()+nonce()
   const browserSecret=nonce()+nonce()
-  let claimed=false
-  const expires=Date.now()+2*60*60*1000
+  let claimed=false,everClaimed=false
+  const live=options.livePreview
+  const expires=Math.min(Date.now()+2*60*60*1000,live?.expiresAt??Infinity)
+  const accessAbort=new AbortController()
+  app.addHook('onClose',async()=>{accessAbort.abort();live?.close()})
   let epoch=nonce()
   const makeState=()=>session(principal,'pilot',0,{mode:'general',domain:'literature',mentor:''})
   let state=makeState()
-  const integration=options.deliveryPreview?createProtectedSyntheticIntegration(deliveryPreviewProvider):undefined
+  const integration=live??(options.deliveryPreview?createProtectedSyntheticIntegration(deliveryPreviewProvider):undefined)
   const guided=makeGuidedState(epoch)
-  const handle=integration?createPipeline({index:options.index,provider:integration.provider,syntheticConversation:true,policy:({principal:owner})=>({allow:owner===principal}),inputBudget:16384,inputTokens:4096,outputBudget:512,outputBytes:4096,countTokens:text=>Buffer.byteLength(text,'utf8'),metrics:options.metrics}):createInternalPipeline(options)
-  const snapshot=()=>({epoch,revision:state.revision,mode:integration?'delivery-mock':options.dynamicMock?'dynamic-mock':options.mode})
+  const handle=integration?createPipeline({index:options.index,provider:integration.provider,timeout:live?25000:4500,syntheticConversation:true,policy:({principal:owner})=>({allow:owner===principal}),inputBudget:16384,inputTokens:4096,outputBudget:512,outputBytes:4096,countTokens:text=>Buffer.byteLength(text,'utf8'),metrics:options.metrics}):createInternalPipeline(options)
+  const snapshot=()=>({epoch,revision:state.revision,mode:live?'protected-groq':integration?'delivery-mock':options.dynamicMock?'dynamic-mock':options.mode,...(live?{liveBudget:live.status()}: {})})
   app.addHook('onRequest',async(req,reply)=>{
     reply.header('cache-control','private, no-store').header('referrer-policy','no-referrer').header('x-content-type-options','nosniff')
     if(req.headers.host!==host || (req.headers.origin && req.headers.origin!==localOrigin)) throw new Failure(403)
@@ -61,20 +67,22 @@ export async function localAssistantApp(options:Options){
     if(!claimed || Date.now()>expires || !/^[a-f0-9]{64}$/.test(secret) || !secureEqual(secret,browserSecret) ||
        (req.method==='POST' && req.headers.origin!==localOrigin)) throw new Failure(403)
   }
-  if(integration)registerScopedGuidedMajlis(app,req=>{authorize(req);return {owner:principal,epoch,guided}},integration.assessment,allowsSyntheticGuided)
+  if(integration)registerScopedGuidedMajlis(app,req=>{authorize(req);return {owner:principal,epoch,guided,...(live?{signal:AbortSignal.any([accessAbort.signal,live.signal])}:{})}},integration.assessment,allowsSyntheticGuided,live?'local-trial':'standard',live?()=>live.status():undefined)
   else if(options.dynamicMock) registerGuidedMajlis(app,authorize,principal,()=>epoch)
   app.setErrorHandler((error,_req,reply)=>{
     const status=error && typeof error==='object' && 'statusCode' in error && typeof error.statusCode==='number' ? error.statusCode : 503
     const code=error instanceof Failure?error.status:status>=400 && status<500?status:503
+    if(live&&[408,422,502,503].includes(code))live.stop()
     reply.code(code).send({kind:code===502?'invalid_generation':code===429?'quota_exhausted':code===408?'timeout':'rejected'})
   })
   app.get<{Params:{grant:string}}>('/__jalees/enter/:grant',async(req,reply)=>{
-    if(claimed || Date.now()>expires || !/^[a-f0-9]{64}$/.test(req.params.grant) || !secureEqual(req.params.grant,grant)) throw new Failure(403)
-    claimed=true
-    return reply.header('set-cookie','jalees_local='+browserSecret+'; Path=/__jalees; HttpOnly; SameSite=Strict; Max-Age=7200')
+    if(everClaimed || Date.now()>expires || !/^[a-f0-9]{64}$/.test(req.params.grant) || !secureEqual(req.params.grant,grant)) throw new Failure(403)
+    claimed=true;everClaimed=true
+    return reply.header('set-cookie','jalees_local='+browserSecret+'; Path=/__jalees; HttpOnly; SameSite=Strict; Max-Age='+Math.max(0,Math.floor((expires-Date.now())/1000)))
       .code(303).header('location','/assistant/?local=1').send()
   })
   app.get('/__jalees/status',async(req)=>{authorize(req);return snapshot()})
+  if(live)app.post('/__jalees/logout',async(req,reply)=>{authorize(req);live.close();accessAbort.abort();claimed=false;return reply.header('set-cookie','jalees_local=; Path=/__jalees; HttpOnly; SameSite=Strict; Max-Age=0').code(303).header('location','/').send()})
   app.post<{Body:{epoch:string}}>('/__jalees/reset',{schema:{body:{type:'object',additionalProperties:false,required:['epoch'],properties:{epoch:epochSchema}}}},async(req)=>{
     authorize(req)
     if(req.body.epoch!==epoch || state.busy || (integration&&guided.session?.isBusy())) throw new Failure(409)
@@ -92,7 +100,7 @@ export async function localAssistantApp(options:Options){
     const cancel=()=>controller.abort(new Failure(408))
     reply.raw.once('close',cancel)
     const {id,revision,text}=req.body
-    try{return await handle({principal,state,request:{id,revision,text,op:'message'},signal:controller.signal})}
+    try{return await handle({principal,state,request:{id,revision,text,op:'message'},signal:live?AbortSignal.any([controller.signal,accessAbort.signal,live.signal]):controller.signal})}
     finally{reply.raw.off('close',cancel)}
   })
   app.get('/*',async(req,reply)=>{
@@ -119,17 +127,20 @@ export async function launchLocalAssistant(env:NodeJS.ProcessEnv){
   if(dynamicMock && mode!=='mock') throw Error('Dynamic input requires mock mode')
   const deliveryPreview=env.AI_LOCAL_DELIVERY_PREVIEW==='true'
   if(deliveryPreview&&(mode!=='mock'||dynamicMock||env.AI_LIVE!=='false'||env.GROQ_API_KEY||env.GROQ_MODEL))throw Error('Delivery rehearsal requires mock-only configuration and no Groq credentials')
-  const provider=configuredProvider(env)
+  const liveRequested=env.JALEES_LIVE_PREVIEW==='true'
+  if(!liveRequested&&Object.keys(env).some(k=>k.startsWith('JALEES_LIVE_PREVIEW')&&env[k]))throw Error('Unexpected live preview flags')
+  const livePreview=liveRequested?await prepareLivePreview(env):undefined
+  const provider=livePreview?.provider??configuredProvider(env)
   const dir=await mkdtemp(join(tmpdir(),'jalees-local-'))
   try{
     const path=join(dir,'pilot.json')
     await compile(fileURLToPath(new URL('../../knowledge/synthetic/pilot/',import.meta.url)),path)
-    const {app,launchUrl}=await localAssistantApp({root:fileURLToPath(new URL('../../out/',import.meta.url)),index:loadIndex(path),provider,mode,dynamicMock,deliveryPreview})
+    const {app,launchUrl}=await localAssistantApp({root:fileURLToPath(new URL('../../out/',import.meta.url)),index:loadIndex(path),provider,mode,dynamicMock,deliveryPreview,livePreview})
     app.addHook('onClose',async()=>{await rm(dir,{recursive:true,force:true})})
     try{await app.listen({host:'127.0.0.1',port:3102})}
     catch(error){await app.close();throw error}
-    return {app,launchUrl,mode:deliveryPreview?'delivery-mock':mode}
-  }catch(error){await rm(dir,{recursive:true,force:true});throw error}
+    return {app,launchUrl,mode:livePreview?'protected-groq':deliveryPreview?'delivery-mock':mode}
+  }catch(error){livePreview?.close();await rm(dir,{recursive:true,force:true});throw error}
 }
 
 if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href){
