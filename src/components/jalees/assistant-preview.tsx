@@ -24,6 +24,7 @@ export function AssistantPreview() {
   const [localSession,setLocalSession] = useState<LocalSession|null>(null)
   const [localError,setLocalError] = useState(false)
   const [resetting,setResetting] = useState(false)
+  const [currentBudget,setCurrentBudget]=useState<LocalSession['liveBudget']>()
   const revision = turns.filter(t=>t.status==='accepted').length
   useEffect(()=>{
     if(!local) return
@@ -41,7 +42,7 @@ export function AssistantPreview() {
   const full = turns.length >= previewMaxTurns
   const needsReset = local && !!localSession && localSession.revision!==0
   const unresolved = local && (last?.status==='failed' || last?.status==='cancelled')
-  const blocked = local && (localSession?.liveBudget?.stopped || !localSession || localError || resetting || needsReset || unresolved || localSession.openUncertain)
+  const blocked = local && ((currentBudget??localSession?.liveBudget)?.stopped || !localSession || localError || resetting || needsReset || unresolved || localSession.openUncertain)
   const staging=localSession?.mode==='staging-mock'
   const dynamicMock=localSession?.mode==='dynamic-mock'||staging
   const delivery=localSession?.mode==='delivery-mock'
@@ -64,7 +65,13 @@ export function AssistantPreview() {
       const controller=new AbortController()
       void localRequest('message',{epoch:localSession.epoch,id:pending.id,revision,text:pending.prompt},controller.signal)
         .then(value=>decodeLocalReply(value,revision))
-        .then(reply=>{if(!controller.signal.aborted)dispatch({type:'complete',id:pending.id,attempt:pending.attempt,reply})})
+        .then(async reply=>{
+          if(localSession.mode==='staging-education'){
+            const fresh=decodeSession(await localRequest('status',undefined,controller.signal))
+            if(!controller.signal.aborted)setCurrentBudget(fresh.liveBudget)
+          }
+          if(!controller.signal.aborted)dispatch({type:'complete',id:pending.id,attempt:pending.attempt,reply})
+        })
         .catch(()=>{if(!controller.signal.aborted)dispatch({type:'complete',id:pending.id,attempt:pending.attempt,reply:null})})
       return ()=>controller.abort()
     }
@@ -93,7 +100,7 @@ export function AssistantPreview() {
     setResetting(true)
     try{
       const value=decodeSession(await localRequest('reset',{epoch:localSession.epoch}))
-      setLocalSession(value);setLocalError(false);dispatch({type:'reset'});setDraft('')
+      setLocalSession(value);setCurrentBudget(value.liveBudget);setLocalError(false);dispatch({type:'reset'});setDraft('')
       composer.current?.focus()
     }catch{setLocalError(true)}
     finally{setResetting(false)}
@@ -113,6 +120,7 @@ export function AssistantPreview() {
         <Link href="/library/" prefetch={false} className="secondary-button">مكتبة النصوص والمراجع</Link>
       </div>
       <p className={styles.notice}><Icon name="shield" /> {local ? (localSession ? localLabel+(openEducation?' — اكتب سؤالًا حرًا في اللغة والأدب. تُرسل الأمثلة غير الشخصية إلى Groq.':dynamicMock?' — المعرفة التجريبية محدودة بأمثلة معينة؛ ليست خدمة إعراب أو محادثة عامة.':' — تجربة بأسئلة اصطناعية محددة فقط.')+' للبالغين فقط. لا تدخل بيانات شخصية أو بيانات طلاب.' : 'جارٍ التحقق من جلسة الاختبار…') : 'معاينة محلية ببيانات اصطناعية وردود معدّة للاختبار. لا يوجد اتصال حي بالنموذج، ولا تُحفظ رسائلك أو تُرسل إلى خادم.'}</p>
+      {openEducation&&(currentBudget??localSession?.liveBudget)&&<p role="status" className={styles.notice}>الاستدعاءات المتبقية: {(currentBudget??localSession?.liveBudget)?.remaining}</p>}
       {openEducation && <p className={styles.notice}>الشرح العام مولّد وقد يخطئ؛ المراجع في المكتبة للقراءة والتحقق وليست إسنادًا تلقائيًا. لا تستخدم بيانات طلاب أو معلومات شخصية.</p>}
       {live && !openEducation && <p className={styles.notice}>تجربة حقيقية محدودة بأسئلة ثابتة ونصوص اصطناعية، دون حسابات أو حفظ دائم. قد تنتهي الميزانية قبل اكتمال المسارين. لا تُعد التشغيل أو المحاولة دون اعتماد جديد.</p>}
       {delivery && <p className={styles.notice}>هذه بروفة دون اتصال بخدمة Groq، بسقف 10 استدعاءات محاكية لكل تشغيل. أعد تشغيل البروفة من الطرفية قبل استعراض رحلة المجلس كاملة.</p>}

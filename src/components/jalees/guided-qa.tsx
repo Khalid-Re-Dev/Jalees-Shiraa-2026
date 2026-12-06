@@ -59,7 +59,13 @@ export function GuidedQa({mentor,onMode,jurjaniPortrait=false}:{mentor?:string;j
         const reset=await request<Pick<Status,'epoch'|'current'>>(path,body,c.signal)
         setStatus({...status,...reset})
       }
-      else setStatus({...status,current:await request<View>(path,body,c.signal)})
+      else {
+        const current=await request<View>(path,body,c.signal)
+        if(status.openEducation){
+          const fresh=await request<Status>('',undefined,c.signal)
+          setStatus({...fresh,current})
+        }else setStatus({...status,current})
+      }
       setRetry(null);setText('');setQuote('')
     }catch{setError(live?'توقفت التجربة أو تعذّر تأكيد الطلب. لا تكرر المحاولة؛ راجع المشرف.':path==='/start'?'تعذّر تأكيد إنشاء المجلس. حدّث الحالة قبل البدء مجددًا.':'تعذّر تأكيد الطلب. أعد المحاولة أو حدّث حالة المجلس.')
       if(path==='/start'&&!c.signal.aborted){try{const fresh=await request<Status>('',undefined,c.signal);if(!c.signal.aborted)setStatus(fresh)}catch{/* user can reload */}}
@@ -75,6 +81,7 @@ export function GuidedQa({mentor,onMode,jurjaniPortrait=false}:{mentor?:string;j
   const field='block w-full rounded-xl border border-[var(--line)] bg-[var(--paper)] p-3 text-[var(--ink)]'
   return <section aria-label="مجلس تدريبي اصطناعي" className="mx-auto my-8 max-w-5xl leading-8">
     <p className={styles.notice}>{live?(staging?'تقييم حي محمي عبر الإنترنت · Groq':'تقييم حي محمي عبر Groq'):staging?'محاكاة تعليمية محمية عبر الإنترنت':'محاكاة تعليمية محلية'} للبالغين · النصوص والتمارين اصطناعية. استخدم أمثلة تدريبية فقط.</p>
+    {status.openEducation&&status.liveBudget&&<p role="status" className={styles.notice}>الاستدعاءات المتبقية: {status.liveBudget.remaining}{status.liveBudget.stopped?' · انتهت ميزانية التجربة.':''}</p>}
     {status.openEducation&&<p className={styles.notice}>اكتب قراءتك الخاصة للنص التدريبي. التقييم من Groq تجريبي وليس حكمًا علميًا على الطالب؛ لا تدخل بيانات شخصية.</p>}
     {status.fixtureMode && <p className={styles.notice}>{live?'اختبار حي بأسئلة ثابتة، والتقييم تجريبي لا يمثل حكمًا علميًا على الطالب. استخدم المثال المحدد فقط.':'بروفة اصطناعية محددة · استخدم المثال التدريبي في كل مرحلة. التقييم محاكى ولا يمثل حكمًا علميًا على الطالب.'}</p>}
     {live?<LivePreviewExit/>:staging&&<form action="/__jalees/logout" method="post"><button className="secondary-button" type="submit">إنهاء الاختبار وتسجيل الخروج</button></form>}
@@ -84,7 +91,7 @@ export function GuidedQa({mentor,onMode,jurjaniPortrait=false}:{mentor?:string;j
       {mentor && <><p className="my-3">{status.objectives[mentor]}</p>
         {!status.fixtureMode && <label>مستوى التمرين<select className={field} value={level} onChange={e=>setLevel(e.target.value==='advanced'?'advanced':'foundation')}>
           <option value="foundation">تأسيسي · اقتراح قراءة</option><option value="advanced">متقدم · تعليل قراءة بديلة</option></select></label>}
-        <button className="primary-button mt-4" disabled={busy||status.openUncertain} onClick={()=>run('/start',{epoch:status.epoch,mentor,level:status.fixtureMode?'foundation':level})}>ابدأ التمرين المحدد</button></>}
+        <button className="primary-button mt-4" disabled={busy||status.openUncertain||status.liveBudget?.stopped} onClick={()=>run('/start',{epoch:status.epoch,mentor,level:status.fixtureMode?'foundation':level})}>ابدأ التمرين المحدد</button></>}
     </div>:<>
       <div className={styles.intro}><div className="flex min-w-0 items-center gap-3">{jurjaniPortrait && current.mentor==='al-jurjani' && <span className="mentor-orange flex h-20 w-16 shrink-0 items-center justify-center overflow-hidden rounded-xl"><MentorPortrait /></span>}<div className="min-w-0"><h1>مجلس {name}</h1><p>{current.objective}</p></div></div>
         <Link href={staging?"/assistant/":"/assistant/?local=1"} className="secondary-button">العودة إلى المساعد</Link></div>
@@ -108,7 +115,7 @@ export function GuidedQa({mentor,onMode,jurjaniPortrait=false}:{mentor?:string;j
           <p>الشواهد: {current.summary.evidence.join(' · ')}</p><p>تلميحات مستخدمة: {current.summary.hintsUsed}</p>
           {Object.entries(current.summary.observations).map(([stage,value])=><p key={stage}><b>{labels[stage as View['stage']]} · </b>{value}</p>)}
           <p>{current.summary.practice}</p></div>:current.stage==='rapport'?
-          <button disabled={busy||!!retry} className="primary-button" onClick={()=>turn('ready')}>أنا مستعد</button>:<fieldset disabled={busy||!!retry} className="grid gap-3">
+          <button disabled={busy||!!retry} className="primary-button" onClick={()=>turn('ready')}>أنا مستعد</button>:<fieldset disabled={busy||!!retry||status.liveBudget?.stopped} className="grid gap-3">
           {sample && <button className="secondary-button justify-self-start" type="button" onClick={()=>{setText(sample.text);setQuote(sample.evidence)}}>استخدام المثال الاصطناعي</button>}
           <label>مشاركتي<textarea className={field} rows={3} maxLength={1000} readOnly={status.fixtureMode} value={text} onChange={e=>setText(e.target.value)}/></label>
           {current.passage && current.stage!=='reflection' && <label>شاهد من النص<input className={field} maxLength={500} readOnly={status.fixtureMode} value={quote} onChange={e=>setQuote(e.target.value)}/></label>}
