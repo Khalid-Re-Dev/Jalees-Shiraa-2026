@@ -6,10 +6,11 @@ import { mascotFor } from '@/lib/jalees/mascot-state'
 import { mentors } from '@/lib/jalees/catalog'
 import { localOrigin, isStagingOrigin, qaEnabled } from '@/lib/jalees/local-assistant'
 import { Mascot } from './mascot'
+import { syntheticGuidedExample } from '@/lib/jalees/synthetic-demo'
 import type { guidedSession, Action } from '../../../server/ai/guided-majlis'
 
 type View=ReturnType<ReturnType<typeof guidedSession>['snapshot']>
-type Status={epoch:string;current:View|null;objectives:Record<string,string>;openUncertain?:boolean}
+type Status={epoch:string;current:View|null;objectives:Record<string,string>;openUncertain?:boolean;fixtureMode?:true}
 const labels={rapport:'التعارف',prior:'المعرفة السابقة',observation:'الملاحظة',analysis:'التحليل',scaffold:'المساندة',inference:'الاستنتاج',feedback:'المراجعة',reflection:'التأمل'}
 async function request<T>(path:string,body?:object,signal?:AbortSignal):Promise<T>{
   if(location.origin!==localOrigin && !isStagingOrigin(location.origin))throw Error('QA transport disabled')
@@ -42,6 +43,7 @@ export function GuidedQa({mentor,onMode}:{mentor?:string;onMode:(mode:'public'|'
   </div>:null
   const staging=isStagingOrigin(location.origin)
   const current=status.current
+  const sample=status.fixtureMode&&current?syntheticGuidedExample(current.mentor,current.stage):null
   async function run(path:string,body:object){
     if(!status||controller.current)return
     const c=new AbortController();controller.current=c
@@ -60,7 +62,7 @@ export function GuidedQa({mentor,onMode}:{mentor?:string;onMode:(mode:'public'|'
     finally{setBusy(false);controller.current=null}
   }
   function turn(action:Action){
-    if(current && status)void run('/turn',{epoch:status.epoch,session:current.session,revision:current.revision,id:crypto.randomUUID(),action,text,evidence:quote})
+    if(current && status)void run('/turn',{epoch:status.epoch,session:current.session,revision:current.revision,id:crypto.randomUUID(),action,text:action==='respond'?text:'',evidence:action==='respond'?quote:''})
   }
   const name=mentors.find(m=>m.id===(current?.mentor??mentor))?.name
   const last=current?.transcript.at(-1)
@@ -68,14 +70,15 @@ export function GuidedQa({mentor,onMode}:{mentor?:string;onMode:(mode:'public'|'
   const field='block w-full rounded-xl border border-[var(--line)] bg-[var(--paper)] p-3 text-[var(--ink)]'
   return <section aria-label="مجلس تدريبي اصطناعي" className="mx-auto my-8 max-w-5xl leading-8">
     <p className={styles.notice}>{staging?'محاكاة تعليمية محمية عبر الإنترنت':'محاكاة تعليمية محلية'} للبالغين · النصوص والتمارين اصطناعية. استخدم أمثلة تدريبية فقط.</p>
+    {status.fixtureMode && <p className={styles.notice}>بروفة اصطناعية محددة · استخدم المثال التدريبي في كل مرحلة. التقييم محاكى ولا يمثل حكمًا علميًا على الطالب.</p>}
     {staging && <form action="/__jalees/logout" method="post"><button className="secondary-button" type="submit">إنهاء الاختبار وتسجيل الخروج</button></form>}
     {status.openUncertain && <div role="alert" className={styles.notice}>تعذّر تأكيد إنشاء سجل المجلس. لن نكرر الإنشاء تلقائيًا. راجع التقدم المحفوظ في المساعد وابدأ محادثة جديدة.<Link href="/assistant/" className="secondary-button">العودة إلى المساعد</Link></div>}
     {!current?<div className={styles.sidebar}>
       <h2 className="text-xl font-semibold">{name?'إعداد مجلس '+name:'اختر جليسك لبدء التمرين'}</h2>
       {mentor && <><p className="my-3">{status.objectives[mentor]}</p>
-        <label>مستوى التمرين<select className={field} value={level} onChange={e=>setLevel(e.target.value==='advanced'?'advanced':'foundation')}>
-          <option value="foundation">تأسيسي · اقتراح قراءة</option><option value="advanced">متقدم · تعليل قراءة بديلة</option></select></label>
-        <button className="primary-button mt-4" disabled={busy||status.openUncertain} onClick={()=>run('/start',{epoch:status.epoch,mentor,level})}>ابدأ التمرين المحدد</button></>}
+        {!status.fixtureMode && <label>مستوى التمرين<select className={field} value={level} onChange={e=>setLevel(e.target.value==='advanced'?'advanced':'foundation')}>
+          <option value="foundation">تأسيسي · اقتراح قراءة</option><option value="advanced">متقدم · تعليل قراءة بديلة</option></select></label>}
+        <button className="primary-button mt-4" disabled={busy||status.openUncertain} onClick={()=>run('/start',{epoch:status.epoch,mentor,level:status.fixtureMode?'foundation':level})}>ابدأ التمرين المحدد</button></>}
     </div>:<>
       <div className={styles.intro}><div><h1>مجلس {name}</h1><p>{current.objective}</p></div>
         <Link href={staging?"/assistant/":"/assistant/?local=1"} className="secondary-button">العودة إلى المساعد</Link></div>
@@ -100,8 +103,9 @@ export function GuidedQa({mentor,onMode}:{mentor?:string;onMode:(mode:'public'|'
           {Object.entries(current.summary.observations).map(([stage,value])=><p key={stage}><b>{labels[stage as View['stage']]} · </b>{value}</p>)}
           <p>{current.summary.practice}</p></div>:current.stage==='rapport'?
           <button disabled={busy||!!retry} className="primary-button" onClick={()=>turn('ready')}>أنا مستعد</button>:<fieldset disabled={busy||!!retry} className="grid gap-3">
-          <label>مشاركتي<textarea className={field} rows={3} maxLength={1000} value={text} onChange={e=>setText(e.target.value)}/></label>
-          {current.passage && current.stage!=='reflection' && <label>شاهد من النص<input className={field} maxLength={500} value={quote} onChange={e=>setQuote(e.target.value)}/></label>}
+          {sample && <button className="secondary-button justify-self-start" type="button" onClick={()=>{setText(sample.text);setQuote(sample.evidence)}}>استخدام المثال الاصطناعي</button>}
+          <label>مشاركتي<textarea className={field} rows={3} maxLength={1000} readOnly={status.fixtureMode} value={text} onChange={e=>setText(e.target.value)}/></label>
+          {current.passage && current.stage!=='reflection' && <label>شاهد من النص<input className={field} maxLength={500} readOnly={status.fixtureMode} value={quote} onChange={e=>setQuote(e.target.value)}/></label>}
           <div className="flex flex-wrap gap-2"><button className="primary-button" disabled={!text.trim()&&!quote.trim()} onClick={()=>turn('respond')}>أرسل المشاركة</button>
           <button disabled={current.hintLevel>=2} className="secondary-button" onClick={()=>turn('hint')}>تلميح</button></div></fieldset>}
         <button disabled={busy} className="secondary-button justify-self-start" onClick={()=>run('/reset',{epoch:status.epoch,session:current.session,revision:current.revision})}>إعادة ضبط المجلس</button>
