@@ -15,3 +15,8 @@ export function activationPage(challenge:string){
   const safe=challenge.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
   return page('تفعيل العرض الحي','<p class="eyebrow">إعداد المشرف · مرة واحدة</p><h1>تفعيل الحوار الحي</h1><p class="small">يتطلب العرض الحي تفويضًا موقّعًا لهذا التشغيل. انسخ التحدي إلى ملف محلي ووقّعه بعد التحقق من الأهلية والحصة. لا تدخل مفتاح Groq هنا.</p><label for="challenge">تحدي التشغيل</label><textarea id="challenge" readonly dir="ltr" rows="6">'+safe+'</textarea><form method="post" action="/__jalees/live"><label for="grant">التفويض الموقّع</label><textarea id="grant" name="grant" dir="ltr" rows="5" maxlength="2048" required></textarea><button>تفعيل الجلسة</button></form>'+exit)
 }
+
+/** Neutral browser message; credential failure details remain in private operator logs. */
+export function entranceErrorPage(rateLimited:boolean,sessionBlocked:boolean){
+  return page('تعذّر الدخول','<p class="eyebrow">عرض جليس المحمي</p><h1>تعذّر متابعة الدخول</h1><p role="alert">'+(rateLimited?'بلغت الحد المؤقت لمحاولات الدخول. لا تكرر المحاولة الآن.':sessionBlocked?'تعذّر فتح جلسة جديدة. استخدم المتصفح والجلسة الأصلية أو راجع المشرف.':'تحقق من رمز العرض ومن تأكيد الأهلية، وافتح صفحة الدخول مباشرة من الموقع. إذا تكرر الرفض راجع المشرف.')+'</p><a class="button" href="/__jalees/login">العودة إلى تسجيل الدخول</a><p class="small">لم تُرسل أي رسالة إلى نموذج الذكاء الاصطناعي بسبب رفض الدخول.</p>')
+}

@@ -44,7 +44,7 @@ type Access={owner:string;epoch:string;expires:number;state:ReturnType<typeof ma
 type Options={config:ReturnType<typeof readStagingConfig>;root:string;index:ReturnType<typeof loadIndex>;clock?:()=>number;identityProvider?:IdentityProvider;checkpointRepository?:CheckpointRepository;syntheticAssessmentTransport?:CompletionTransport;offlineIntegrationProvider?:Provider;hostedLive?:HostedLiveGate}
 type Message={epoch:string;id:string;revision:number;text:string}
 
-import { accessPage,activationPage } from './access-page.ts'
+import { accessPage,activationPage,entranceErrorPage } from './access-page.ts'
 
 /** Dedicated protected synthetic staging boundary; never launches the loopback QA app. */
 export async function stagingApp({config,root:directory,index,clock=Date.now,identityProvider,checkpointRepository,syntheticAssessmentTransport,offlineIntegrationProvider,hostedLive}:Options){
@@ -108,9 +108,26 @@ export async function stagingApp({config,root:directory,index,clock=Date.now,ide
   const snapshot=(value:Access)=>({epoch:value.epoch,revision:value.state.revision,mode:openEducation?'staging-education' as const:hostedLive?'staging-groq' as const:'staging-mock' as const,...(hostedLive?{liveBudget:hostedLive.status()}:{}),...(integration?{integrationMode:'offline-contract' as const}:{}),...(checkpointRepository?{progressAvailable:true as const}:{}) ,...(value.openUncertain?{openUncertain:true as const}:{})})
   app.addHook('onClose',async()=>{for(const key of access.keys())revoke(key);hostedLive?.close()})
   app.addContentTypeParser('application/x-www-form-urlencoded',{parseAs:'string'},(_req,value,done)=>done(null,value))
-  app.setErrorHandler((error,_req,reply)=>{
+  // Only fixed diagnostic labels; never log request headers, form contents or credentials.
+  type EntranceCode='foreign_origin'|'missing_origin'|'null_origin'|'host_mismatch'|'invalid_form'|'invalid_fields'|'adult_confirmation'|'secret_format'|'secret_mismatch'|'active_session'|'grant_consumed'|'missing_session'
+  const entranceReasons=new WeakMap<FastifyRequest,EntranceCode>()
+  function entranceReject(req:FastifyRequest,reason:EntranceCode,status=403):never{
+    entranceReasons.set(req,reason)
+    throw new Failure(status)
+  }
+  app.setErrorHandler((error,req,reply)=>{
     const status=error instanceof Failure || error instanceof IdentityFailure?error.status:
       error && typeof error==='object' && 'statusCode' in error && typeof error.statusCode==='number' && error.statusCode>=400 && error.statusCode<500?error.statusCode:503
+    const path=req.url.split('?')[0]
+    const entrance=path==='/__jalees/login'||path==='/__jalees/live'
+    if(hostedLive&&entrance){
+      const reason=entranceReasons.get(req)??(status===429?'rate_limit':'request_rejected')
+      console.warn('JALEES hosted entrance rejected: '+reason+' ('+status+')')
+      if(req.headers.accept?.includes('text/html')){
+        reply.header('content-security-policy',"default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
+        return reply.code(status).type('text/html; charset=utf-8').send(entranceErrorPage(status===429,reason==='active_session'||reason==='grant_consumed'))
+      }
+    }
     if(hostedLive&&[408,422,502,503].includes(status))hostedLive.stop()
     reply.code(status).send({kind:status===429?'quota_exhausted':status===408?'timeout':status===502?'invalid_generation':'rejected'})
   })
@@ -121,11 +138,12 @@ export async function stagingApp({config,root:directory,index,clock=Date.now,ide
       .header('x-robots-tag','noindex, nofollow, noarchive')
       .header('content-security-policy',"frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'self'")
     const path=req.url.split('?')[0]
-    if(req.headers.origin && req.headers.origin!==config.origin)throw new Failure(403)
+    if(req.headers.origin && req.headers.origin!==config.origin)entranceReject(req,req.headers.origin==='null'?'null_origin':'foreign_origin')
     // Minimal platform health endpoint; no application state or credentials.
     if(req.method==='GET' && path==='/healthz')return
-    if(req.headers.host!==host || !['GET','HEAD','POST'].includes(req.method) ||
-       (req.method==='POST' && req.headers.origin!==config.origin))throw new Failure(403)
+    if(req.headers.host!==host)entranceReject(req,'host_mismatch')
+    if(!['GET','HEAD','POST'].includes(req.method))throw new Failure(403)
+    if(req.method==='POST' && req.headers.origin!==config.origin)entranceReject(req,'missing_origin')
     if(path==='/__jalees/login' && req.method==='GET')return
     if(path==='/__jalees/login' && req.method==='POST'){charge(loginRate,10);return}
     const value=lookup(req)
@@ -133,7 +151,7 @@ export async function stagingApp({config,root:directory,index,clock=Date.now,ide
       if(req.method==='GET' && !path.startsWith('/__jalees') && req.headers.accept?.includes('text/html')){
         return reply.code(303).header('location','/__jalees/login').send()
       }
-      throw new Failure(403)
+      entranceReject(req,'missing_session')
     }
     if(hostedLive&&!hostedLive.active(value.owner)&&path!=='/__jalees/live'&&path!=='/__jalees/logout'){
       if(req.method==='GET'&&!path.startsWith('/__jalees')&&req.headers.accept?.includes('text/html'))return reply.code(303).header('location','/__jalees/live').send()
@@ -166,14 +184,17 @@ export async function stagingApp({config,root:directory,index,clock=Date.now,ide
     })
   }
   app.post('/__jalees/login',async(req,reply)=>{
-    if(typeof req.body!=='string' || req.body.length>2048)throw new Failure(400)
+    if(typeof req.body!=='string' || req.body.length>2048)entranceReject(req,'invalid_form',400)
     const form=new URLSearchParams(req.body)
     const secret=form.get('secret')??''
-    if([...form.keys()].sort().join(',')!==(identityProvider?'adult,email,password,secret':'adult,secret') || form.get('adult')!=='yes' ||
-       !/^[a-f0-9]{64}$/.test(secret) || !timingSafeEqual(hash(secret),config.accessDigest))throw new Failure(403)
+    if([...form.keys()].sort().join(',')!==(identityProvider?'adult,email,password,secret':'adult,secret'))entranceReject(req,'invalid_fields')
+    if(form.get('adult')!=='yes')entranceReject(req,'adult_confirmation')
+    if(!/^[a-f0-9]{64}$/.test(secret))entranceReject(req,'secret_format')
+    if(!timingSafeEqual(hash(secret),config.accessDigest))entranceReject(req,'secret_mismatch')
     prune()
     const prior=credential(req)
-    if(hostedLive&&(!hostedLive.canLogin()||(access.size&&!access.has(prior))))throw new Failure(403)
+    if(hostedLive&&!hostedLive.canLogin())entranceReject(req,'grant_consumed')
+    if(hostedLive&&access.size&&!access.has(prior))entranceReject(req,'active_session')
     if(access.size>=8 && !access.has(prior))throw new Failure(429)
     const identity=identityProvider?await identityProvider.login(form.get('email')??'',form.get('password')??''):undefined
     // Recheck the cap after network I/O; never attach a new account to old conversation state.
@@ -189,7 +210,8 @@ export async function stagingApp({config,root:directory,index,clock=Date.now,ide
     if(previous)await identityProvider?.logout(previous.token).catch(()=>{})
     // No await between the final capacity check and insertion.
     prune()
-    if(hostedLive&&(!hostedLive.canLogin()||access.size))throw new Failure(403)
+    if(hostedLive&&!hostedLive.canLogin())entranceReject(req,'grant_consumed')
+    if(hostedLive&&access.size)entranceReject(req,'active_session')
     if(access.size>=8){if(identity)await identityProvider?.logout(identity.token).catch(()=>{});throw new Failure(429)}
     const token=randomBytes(32).toString('hex')
     const owner=randomUUID(),epoch=nonce()
