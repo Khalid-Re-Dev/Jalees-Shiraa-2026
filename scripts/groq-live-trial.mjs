@@ -45,7 +45,8 @@ export function assertLocalTrial(env) {
 // The injected transport is only for trusted tests; the CLI uses configuredProvider.
 export async function runTrial(transport) {
   const dir = await mkdtemp(join(tmpdir(),'jalees-groq-trial-'))
-  let attempts=0, input=0, output=0
+  let attempts=0, input=0, output=0, usageReports=0
+  const startedRun=performance.now()
   const cases=[]
   const samples=[]
   let phase='fixture'
@@ -68,13 +69,14 @@ export async function runTrial(transport) {
       const u=result?.usage
       if(u && Number.isSafeInteger(u.prompt_tokens) && u.prompt_tokens>=0 &&
          Number.isSafeInteger(u.completion_tokens) && u.completion_tokens>=0){
+        usageReports++
         input+=u.prompt_tokens
         output+=u.completion_tokens
         samples.push({at:now,units:u.prompt_tokens+u.completion_tokens})
       }
       return result
-    })
-    const handle=createInternalPipeline({index,provider})
+    },9) // One attempt already spent in the authorized ten-attempt trial.
+    const handle=createInternalPipeline({index,provider},'local-trial')
     for(const [domain,message] of generalCases){
       phase=domain
       if(!allowedLocalPrompt(message)) throw Error('Fixed prompt required')
@@ -90,7 +92,7 @@ export async function runTrial(transport) {
       cases.push({case:domain,passed:valid,calls:attempts-before,ms:Math.round(performance.now()-started)})
       if(!valid) throw Error('General validation failed')
     }
-    const evaluate=createGuidedEvaluator(request=>provider(request.messages.map(m=>({...m})),request.maxTokens,request.signal))
+    const evaluate=createGuidedEvaluator(request=>provider(request.messages.map(m=>({...m})),request.maxTokens,request.signal),'local-trial')
     for(const [expected,response] of assessments){
       phase='guided-'+expected
       const before=attempts
@@ -100,9 +102,9 @@ export async function runTrial(transport) {
       cases.push({case:phase,passed:valid,verdict,calls:attempts-before,ms:Math.round(performance.now()-started)})
       if(!valid) throw Error('Guided assessment did not match synthetic expectation')
     }
-    return {validated:true,model:modelId,attempts,input,output,cases}
+    return {validated:true,model:modelId,attempts,usageReports,input,output,elapsedMs:Math.round(performance.now()-startedRun),cases}
   } catch(error){
-    return {validated:false,model:modelId,phase,diagnostic:diagnostic(error),attempts,input,output,cases}
+    return {validated:false,model:modelId,phase,diagnostic:diagnostic(error),attempts,usageReports,input,output,elapsedMs:Math.round(performance.now()-startedRun),cases}
   } finally {
     await rm(dir,{recursive:true,force:true})
   }
