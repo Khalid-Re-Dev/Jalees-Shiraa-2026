@@ -151,7 +151,7 @@ export function AssistantPreview() {
               <div className={styles.welcome}>
                 <span className={styles.welcomeIcon}><Icon name="sparkle" className="size-8" /></span>
                 <h2>أهلًا بك في جليس</h2>
-                <p>اختر سؤالًا تجريبيًا أو اكتب رسالة لتستكشف تجربة المحادثة.</p>
+                <p>{live?'اختر سؤالًا اصطناعيًا من القائمة لتجربة المحادثة.':'اختر سؤالًا تجريبيًا أو اكتب رسالة لتستكشف تجربة المحادثة.'}</p>
               </div>
             )}
             {turns.map(turn => (
@@ -174,7 +174,7 @@ export function AssistantPreview() {
                       </details>}
                     </>}
                     {(turn.status === 'failed' || turn.status === 'cancelled') && <>
-                      <p>{turn.status === 'failed' ? (live?'تعذّر إكمال الطلب. أوقف التجربة وراجع المشرف.':'تعذّر إكمال الطلب. يمكنك إعادة المحاولة.') : (local?'أوقفت انتظار الرد. يمكنك إعادة المحاولة أو بدء محادثة جديدة.':'أوقفت الطلب قبل اكتماله.')}</p>
+                      <p>{turn.status === 'failed' ? (live?'تعذّر إكمال الطلب. أوقف التجربة وراجع المشرف.':'تعذّر إكمال الطلب. يمكنك إعادة المحاولة.') : (live?'أوقفت انتظار الرد. لا تكرر المحاولة دون اعتماد جديد.':local?'أوقفت انتظار الرد. يمكنك إعادة المحاولة أو بدء محادثة جديدة.':'أوقفت الطلب قبل اكتماله.')}</p>
                       {!live && turn.id === last?.id && <button type="button" className="secondary-button" disabled={local && (resetting || localError || !localSession || needsReset || localSession.openUncertain)} onClick={() => dispatch({ type: 'retry' })}>إعادة المحاولة</button>}
                     </>}
                   </div>

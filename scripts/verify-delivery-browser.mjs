@@ -8,6 +8,8 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { compile } from '../server/ai/compile.ts'
 import { loadIndex } from '../server/ai/retrieval.ts'
 import { localAssistantApp } from '../server/ai/local-assistant.ts'
+import { createLivePreviewRuntime } from '../server/ai/live-preview.ts'
+import { deliveryPreviewProvider } from '../server/ai/protected-integration.ts'
 import { mockProvider } from '../server/ai/providers.ts'
 import { localOrigin } from '../src/lib/jalees/local-assistant.ts'
 
@@ -191,7 +193,43 @@ try{
   await viewport(390,844)
   await layoutCheck('guided mobile')
   await screen('08-majlis-mobile')
+  // Exercise the live-mode UI contract without credentials or external inference.
+  // This additional server is entirely scripted, including its usage reports.
+  await command('Page.navigate',{url:'about:blank'})
+  await app.close();app=undefined
+  phase='protected-live-contract'
+  const live=createLivePreviewRuntime(deliveryPreviewProvider,4,Date.now()+120000)
+  const liveLocal=await localAssistantApp({root:resolve('out'),index,provider:live.provider,mode:'groq',livePreview:live})
+  app=liveLocal.app
+  await app.listen({host:'127.0.0.1',port:3102})
+  await viewport(1440,900)
+  await navigate(liveLocal.launchUrl,'/assistant/')
+  await waitFor(()=>evaluate(hasText('اختبار حي محمي · Groq')),'live mode label')
+  assert.equal(await evaluate('document.querySelector("#assistant-message")?.readOnly'),true)
+  await clickButton('ما معنى النهر في المشهد؟')
+  await waitFor(()=>evaluate(hasText('الشاهد التجريبي')),'simulated live adapter reply')
+  await layoutCheck('protected live assistant contract')
+  await screen('12-live-contract-mocked-assistant')
+  await navigate(localOrigin+'/majlis/?local=1','/majlis/')
+  await waitFor(()=>evaluate(hasText('تقييم حي محمي عبر Groq')),'live guided mode label')
+  await clickButton('الجاحظ',true)
+  await clickButton('ابدأ التمرين المحدد')
+  await clickButton('أنا مستعد')
+  await waitFor(()=>evaluate('document.querySelector("[aria-current=step]")?.textContent.trim()==="المعرفة السابقة"'),'live prior')
+  await clickButton('استخدام المثال الاصطناعي')
+  assert.equal(await evaluate('document.querySelector("fieldset textarea")?.readOnly'),true)
+  await clickButton('أرسل المشاركة')
+  await waitFor(()=>evaluate('document.querySelector("[aria-current=step]")?.textContent.trim()==="الملاحظة"'),'live observation')
+  await clickButton('استخدام المثال الاصطناعي')
+  await clickButton('أرسل المشاركة')
+  await waitFor(()=>evaluate('document.querySelector("[aria-current=step]")?.textContent.trim()==="التحليل"'),'live analysis')
+  assert.deepEqual(live.status(),{remaining:0,stopped:true})
+  await layoutCheck('protected live guided contract')
+  await screen('13-live-contract-mocked-council')
+  await clickButton('إنهاء الاختبار وتسجيل الخروج')
+  await waitFor(()=>evaluate('location.pathname==="/"'),'live logout')
   assert.equal(errors.length,0,'Uncaught browser exceptions')
+  console.log('PROTECTED_LIVE_BROWSER_CONTRACT_PASS (scripted transport only)')
   console.log('DELIVERY_BROWSER_QA_PASS: RTL, desktop/mobile, theme toggle, reduced-motion preference, assistant and full scripted council')
 }catch(error){
   console.error('DELIVERY_BROWSER_QA_FAIL: '+phase+' — '+(error instanceof Error?error.message:'unknown'))

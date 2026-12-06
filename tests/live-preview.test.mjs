@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url'
 import { compile } from '../server/ai/compile.ts'
 import { loadIndex } from '../server/ai/retrieval.ts'
 import { createLivePreviewRuntime,readLivePreviewConfig,claimLivePreviewGrant,prepareLivePreview } from '../server/ai/live-preview.ts'
-import { localAssistantApp } from '../server/ai/local-assistant.ts'
+import { localAssistantApp,launchLocalAssistant } from '../server/ai/local-assistant.ts'
 import { readStagingConfig } from '../server/ai/staging-config.ts'
 import { syntheticConversationProvider } from '../server/ai/conversation.ts'
 import { modelId } from '../server/ai/http.ts'
@@ -38,6 +38,8 @@ test('protected live preview denies cloud, accounts, persistence, unsafe TLS and
     {JALEES_LIVE_PREVIEW_EXPIRES:new Date(now-1).toISOString()},
     {JALEES_LIVE_PREVIEW_EXPIRES:new Date(now+1800001).toISOString()}])
     assert.throws(()=>readLivePreviewConfig({...base,...patch},now))
+  const legacy={...base};for(const key of Object.keys(legacy))if(key.startsWith('JALEES_LIVE_PREVIEW'))delete legacy[key]
+  await assert.rejects(launchLocalAssistant(legacy),/fresh single-use approval/)
   assert.throws(()=>readStagingConfig(base))
   const staging={JALEES_DEPLOYMENT_MODE:'staging',AI_PROVIDER:'mock',AI_LIVE:'false',AI_ADULT_SYNTHETIC_TEST:'true',
     JALEES_STAGING_ORIGIN:'https://jalees-test.onrender.com',NEXT_PUBLIC_JALEES_STAGING_ORIGIN:'https://jalees-test.onrender.com',

@@ -128,6 +128,7 @@ export async function launchLocalAssistant(env:NodeJS.ProcessEnv){
   const deliveryPreview=env.AI_LOCAL_DELIVERY_PREVIEW==='true'
   if(deliveryPreview&&(mode!=='mock'||dynamicMock||env.AI_LIVE!=='false'||env.GROQ_API_KEY||env.GROQ_MODEL))throw Error('Delivery rehearsal requires mock-only configuration and no Groq credentials')
   const liveRequested=env.JALEES_LIVE_PREVIEW==='true'
+  if(mode==='groq'&&!liveRequested)throw Error('Protected live preview requires a fresh single-use approval')
   if(!liveRequested&&Object.keys(env).some(k=>k.startsWith('JALEES_LIVE_PREVIEW')&&env[k]))throw Error('Unexpected live preview flags')
   const livePreview=liveRequested?await prepareLivePreview(env):undefined
   const provider=livePreview?.provider??configuredProvider(env)
