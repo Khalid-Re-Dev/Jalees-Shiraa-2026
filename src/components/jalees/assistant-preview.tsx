@@ -7,7 +7,7 @@ import { ProgressArchive } from './progress-archive'
 import { Icon } from './icons'
 import { mascotFor } from '@/lib/jalees/mascot-state'
 import { previewFailurePrompt, previewLimit, previewMaxTurns, previewPrompts, previewReducer, previewResponse } from '@/lib/jalees/assistant-preview'
-import { allowedLocalPrompt, decodeLocalReply, decodeSession, localFollowup, qaEnabled, localPrompts, localRequest } from '@/lib/jalees/local-assistant'
+import { allowedLocalPrompt, allowedDeliveryPrompt, deliveryPrompts, decodeLocalReply, decodeSession, localFollowup, qaEnabled, localPrompts, localRequest } from '@/lib/jalees/local-assistant'
 import type { LocalSession } from '@/lib/jalees/local-assistant'
 import styles from './assistant-preview.module.css'
 
@@ -42,8 +42,10 @@ export function AssistantPreview() {
   const blocked = local && (!localSession || localError || resetting || needsReset || unresolved || localSession.openUncertain)
   const staging=localSession?.mode==='staging-mock'
   const dynamicMock=localSession?.mode==='dynamic-mock'||staging
+  const delivery=localSession?.mode==='delivery-mock'
+  const promptAllowed=delivery?allowedDeliveryPrompt:allowedLocalPrompt
   const restricted=local && !dynamicMock
-  const localLabel=staging?'محاكاة محمية عبر الإنترنت':dynamicMock?'محاكاة محلية ديناميكية':localSession?.mode==='groq'?'اختبار حي · Groq':'اختبار محلي · مزود محاكى'
+  const localLabel=delivery?'عرض محلي محمي · محاكاة متكاملة':staging?'محاكاة محمية عبر الإنترنت':dynamicMock?'محاكاة محلية ديناميكية':localSession?.mode==='groq'?'اختبار حي · Groq':'اختبار محلي · مزود محاكى'
   const expression = mascotFor(pending ? 'sending' : last?.status === 'failed' ? 'provider_error' :
     last?.status === 'accepted' && last.reply?.kind === 'explanation' ? 'accepted' :
     last?.reply?.kind==='clarification'?'clarification':'ready')
@@ -74,7 +76,7 @@ export function AssistantPreview() {
 
   function send(text: string) {
     const prompt = text.trim()
-    if (!prompt || pending || full || blocked || prompt.length > previewLimit || (restricted && !allowedLocalPrompt(prompt))) return
+    if (!prompt || pending || full || blocked || prompt.length > previewLimit || (restricted && !promptAllowed(prompt))) return
     dispatch({ type: 'send', id: local ? crypto.randomUUID() : String(++sequence.current), prompt })
     setDraft('')
     composer.current?.focus()
@@ -100,11 +102,12 @@ export function AssistantPreview() {
           <h1>مساعد جليس</h1>
           <p>رفيقك في اللغة العربية والأدب.</p>
         </div>
-        <Link href={dynamicMock&&!staging?"/majlis/?local=1":"/majlis/"} prefetch={false} className="secondary-button">
+        <Link href={(dynamicMock&&!staging)||delivery?"/majlis/?local=1":"/majlis/"} prefetch={false} className="secondary-button">
           <Icon name="book" /> اختر جليسك
         </Link>
       </div>
       <p className={styles.notice}><Icon name="shield" /> {local ? (localSession ? localLabel+(dynamicMock?' — اكتب سؤالًا اصطناعيًا من إنشائك. الإجابات محاكاة للاختبار.':' — تجربة بأسئلة اصطناعية محددة فقط.')+' للبالغين فقط. لا تدخل بيانات شخصية أو بيانات طلاب.' : 'جارٍ التحقق من جلسة الاختبار…') : 'معاينة محلية ببيانات اصطناعية وردود معدّة للاختبار. لا يوجد اتصال حي بالنموذج، ولا تُحفظ رسائلك أو تُرسل إلى خادم.'}</p>
+      {delivery && <p className={styles.notice}>هذه بروفة دون اتصال بخدمة Groq، بسقف 10 استدعاءات محاكية لكل تشغيل. أعد تشغيل البروفة من الطرفية قبل استعراض رحلة المجلس كاملة.</p>}
       {local && localError && <p role="alert" className={styles.notice}>تعذّر الوصول إلى جلسة الاختبار. أعد تحميل الصفحة، وسجّل الدخول مجددًا إذا انتهت صلاحية جلسة الاختبار عبر الإنترنت.</p>}
       {staging && <form action="/__jalees/logout" method="post"><button className="secondary-button" type="submit">إنهاء الاختبار وتسجيل الخروج</button></form>}
       {staging && localSession?.progressAvailable && <ProgressArchive key={localSession.epoch}/>}
@@ -119,7 +122,7 @@ export function AssistantPreview() {
           </div>
           <div className={styles.suggestions}>
             <h3>بدايات للتجربة</h3>
-            {(local?[...localPrompts,localFollowup]:previewPrompts).map(prompt => (
+            {(delivery?deliveryPrompts:local?[...localPrompts,localFollowup]:previewPrompts).map(prompt => (
               <button key={prompt} type="button" disabled={!!pending || full || blocked} onClick={() => send(prompt)}>
                 <Icon name="sparkle" /><span>{prompt}</span><Icon name="arrow" />
               </button>
@@ -186,11 +189,11 @@ export function AssistantPreview() {
                   event.preventDefault(); event.currentTarget.form?.requestSubmit()
                 }
               }}
-              placeholder="اكتب سؤالك هنا…" aria-describedby="assistant-composer-note" />
+              placeholder={restricted?'اختر سؤالًا اصطناعيًا من القائمة…':'اكتب سؤالك هنا…'} aria-describedby="assistant-composer-note" />
             <div className={styles.composerActions}>
               <span className={styles.small}>{draft.length} / {previewLimit}</span>
               {pending ? <button type="button" className="secondary-button" onClick={() => dispatch({ type: 'cancel' })}><Icon name="close" className="size-4" /> إيقاف</button>
-                : <button type="submit" className="primary-button" disabled={!draft.trim() || full || blocked || (restricted&&!allowedLocalPrompt(draft.trim()))}>إرسال <Icon name="arrow" className="size-4" /></button>}
+                : <button type="submit" className="primary-button" disabled={!draft.trim() || full || blocked || (restricted&&!promptAllowed(draft.trim()))}>إرسال <Icon name="arrow" className="size-4" /></button>}
             </div>
             <p id="assistant-composer-note" className={styles.small}>{full ? 'ابدأ محادثة جديدة لمتابعة التجربة.' : local ? (unresolved?'أعد المحاولة أو ابدأ محادثة جديدة قبل إرسال سؤال آخر.':dynamicMock?'اكتب سؤالًا اصطناعيًا فقط.':'اختر أحد الأسئلة الاصطناعية المحددة. لا تدخل بيانات شخصية.') : 'معاينة غير متصلة بالذكاء الاصطناعي · لا تدخل بيانات شخصية.'}</p>
           </form>
