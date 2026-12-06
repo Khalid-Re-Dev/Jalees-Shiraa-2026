@@ -99,7 +99,7 @@ test('hosted protected HTTP contract: locked until signed, both real adapter rou
   assert.equal((await req('GET','/__jalees/status',undefined,cookie)).statusCode,403)
   const page=await req('GET','/__jalees/live',undefined,cookie)
   assert.equal(page.statusCode,200,page.body)
-  const challenge=JSON.parse(page.body.match(/<textarea readonly dir="ltr" rows="6">([^<]+)<\/textarea>/)[1])
+  const challenge=JSON.parse(page.body.match(/<textarea id="challenge" readonly dir="ltr" rows="6">([^<]+)<\/textarea>/)[1])
   const form='grant='+encodeURIComponent(token(challenge))
   assert.equal((await req('POST','/__jalees/live',form,cookie,'https://other.invalid')).statusCode,403)
   assert.equal((await req('POST','/__jalees/live','grant=invalid',cookie)).statusCode,403);assert.equal(calls,0)
@@ -157,7 +157,7 @@ test('open education profile accepts new questions and followups, not personal i
   const login=await req('POST','/__jalees/login','adult=yes&secret='+secret)
   const cookie=login.headers['set-cookie'].split(';')[0]
   const page=await req('GET','/__jalees/live',undefined,cookie)
-  const challenge=JSON.parse(page.body.match(/<textarea readonly dir="ltr" rows="6">([^<]+)<\/textarea>/)[1])
+  const challenge=JSON.parse(page.body.match(/<textarea id="challenge" readonly dir="ltr" rows="6">([^<]+)<\/textarea>/)[1])
   assert.equal(challenge.purpose,'jalees-hosted-open-education-v1')
   assert.equal((await req('POST','/__jalees/live','grant='+encodeURIComponent(token(challenge,{purpose:'jalees-hosted-synthetic-v1'})),cookie)).statusCode,403)
   assert.equal((await req('POST','/__jalees/live','grant='+encodeURIComponent(token(challenge,{requests:8})),cookie)).statusCode,303)
@@ -205,4 +205,10 @@ test('open education profile accepts new questions and followups, not personal i
   assert.deepEqual(gate.status(),{remaining:0,stopped:true})
   assert.equal((await req('POST','/__jalees/logout',{},cookie)).json().closed,true)
   assert.equal(seen.length,8)
+})
+
+test('startup diagnostics identify invalid configuration without disclosing values',()=>{
+  for(const [patch,code] of [[{AI_PROVIDER:'wrong-private-value'},'provider'],[{AI_LIVE:'false'},'live_disabled'],[{GROQ_API_KEY:'wrong-private-value'},'api_key_format'],[{JALEES_HOSTED_LIVE_PUBLIC_KEY:'wrong-private-value'},'public_key_format'],[{JALEES_CHECKPOINT_MODE:'wrong-private-value'},'isolated_environment'],[{PORT:'not-a-port'},'network_settings']]){
+    assert.throws(()=>readHostedLiveConfig({...env,...patch}),error=>error.code===code&&!error.message.includes('wrong-private-value'))
+  }
 })

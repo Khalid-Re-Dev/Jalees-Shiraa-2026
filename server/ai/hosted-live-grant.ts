@@ -12,23 +12,35 @@ const maxWindow=30*60*1000
 export type HostedProfile='fixed'|'open-education'
 const purposes={fixed:'jalees-hosted-synthetic-v1','open-education':'jalees-hosted-open-education-v1'} as const
 const endpoint='https://api.groq.com/openai/v1/chat/completions'
+// Fixed diagnostic codes only. Never include environment values, keys or upstream messages.
+export class HostedStartupFailure extends Error {
+  constructor(readonly code:'deployment_mode'|'live_flag'|'provider'|'live_disabled'|'adult_scope'|'model'|'unsafe_runtime'|'render_identity'|'isolated_environment'|'profile'|'network_settings'|'api_key_format'|'public_key_format'|'public_key_type'|'compile'|'static_gateway'|'listener'|'temporary_directory'){
+    super('Invalid hosted live preview configuration')
+  }
+}
 export function readHostedLiveConfig(env:NodeJS.ProcessEnv){
-  const invalid=()=>{throw Error('Invalid hosted live preview configuration')}
-  if(env.JALEES_DEPLOYMENT_MODE!=='staging'||env.JALEES_HOSTED_LIVE_PREVIEW!=='true'||
-    env.AI_PROVIDER!=='groq'||env.AI_LIVE!=='true'||env.AI_ADULT_SYNTHETIC_TEST!=='true'||
-    env.GROQ_MODEL!==modelId||env.CI||env.NODE_ENV==='test'||env.NODE_TLS_REJECT_UNAUTHORIZED==='0'||
-    env.RENDER!=='true'||!/^srv-[a-z0-9]+$/.test(env.RENDER_SERVICE_ID??'')||
-    !env.RENDER_EXTERNAL_URL||
-    Object.keys(env).some(k=>!!env[k]&&/^(?:AI_LOCAL_|AI_INTERNAL_|AI_INDEX$|JALEES_(?:LIVE_PREVIEW|IDENTITY|CHECKPOINT|SUPABASE|TEST_SUBJECTS)|(?:NEXT_PUBLIC_)?SUPABASE|DATABASE_URL)/.test(k)))return invalid()
+  const invalid=(code:HostedStartupFailure['code']):never=>{throw new HostedStartupFailure(code)}
+  if(env.JALEES_DEPLOYMENT_MODE!=='staging')return invalid('deployment_mode')
+  if(env.JALEES_HOSTED_LIVE_PREVIEW!=='true')return invalid('live_flag')
+  if(env.AI_PROVIDER!=='groq')return invalid('provider')
+  if(env.AI_LIVE!=='true')return invalid('live_disabled')
+  if(env.AI_ADULT_SYNTHETIC_TEST!=='true')return invalid('adult_scope')
+  if(env.GROQ_MODEL!==modelId)return invalid('model')
+  if(env.CI||env.NODE_ENV==='test'||env.NODE_TLS_REJECT_UNAUTHORIZED==='0')return invalid('unsafe_runtime')
+  if(env.RENDER!=='true'||!/^srv-[a-z0-9]+$/.test(env.RENDER_SERVICE_ID??'')||!env.RENDER_EXTERNAL_URL)return invalid('render_identity')
+  if(Object.keys(env).some(k=>!!env[k]&&/^(?:AI_LOCAL_|AI_INTERNAL_|AI_INDEX$|JALEES_(?:LIVE_PREVIEW|IDENTITY|CHECKPOINT|SUPABASE|TEST_SUBJECTS)|(?:NEXT_PUBLIC_)?SUPABASE|DATABASE_URL)/.test(k)))return invalid('isolated_environment')
   const profile=env.JALEES_HOSTED_LIVE_PROFILE??'fixed'
-  if(profile!=='fixed'&&profile!=='open-education')return invalid()
-  const base=readStagingNetworkConfig(env)
+  if(profile!=='fixed'&&profile!=='open-education')return invalid('profile')
+  let base:ReturnType<typeof readStagingNetworkConfig>
+  try{base=readStagingNetworkConfig(env)}catch{return invalid('network_settings')}
   const key=env.GROQ_API_KEY??'',encoded=env.JALEES_HOSTED_LIVE_PUBLIC_KEY??''
-  if(!/^gsk_[A-Za-z0-9_-]{20,200}$/.test(key)||!/^[A-Za-z0-9_-]{50,100}$/.test(encoded))return invalid()
+  if(!/^gsk_[A-Za-z0-9_-]{20,200}$/.test(key))return invalid('api_key_format')
+  if(!/^[A-Za-z0-9_-]{50,100}$/.test(encoded))return invalid('public_key_format')
   const bytes=Buffer.from(encoded,'base64url')
-  if(bytes.toString('base64url')!==encoded)return invalid()
-  const publicKey=createPublicKey({key:bytes,format:'der',type:'spki'})
-  if(publicKey.asymmetricKeyType!=='ed25519')return invalid()
+  if(bytes.toString('base64url')!==encoded)return invalid('public_key_format')
+  let publicKey:KeyObject
+  try{publicKey=createPublicKey({key:bytes,format:'der',type:'spki'})}catch{return invalid('public_key_format')}
+  if(publicKey.asymmetricKeyType!=='ed25519')return invalid('public_key_type')
   return {base,serviceId:env.RENDER_SERVICE_ID!,publicKey,key,profile:profile as HostedProfile}
 }
 export type HostedLiveGate=ReturnType<typeof createHostedLiveGate>
