@@ -14,8 +14,10 @@ const purposes={fixed:'jalees-hosted-synthetic-v1','open-education':'jalees-host
 const endpoint='https://api.groq.com/openai/v1/chat/completions'
 // Fixed diagnostic codes only. Never include environment values, keys or upstream messages.
 export class HostedStartupFailure extends Error {
-  constructor(readonly code:'deployment_mode'|'live_flag'|'provider'|'live_disabled'|'adult_scope'|'model'|'unsafe_runtime'|'render_identity'|'isolated_environment'|'profile'|'network_settings'|'api_key_format'|'public_key_format'|'public_key_type'|'compile'|'static_gateway'|'listener'|'temporary_directory'){
+  readonly code:'deployment_mode'|'live_flag'|'provider'|'live_disabled'|'adult_scope'|'model'|'unsafe_runtime'|'render_identity'|'isolated_environment'|'profile'|'network_settings'|'api_key_format'|'public_key_format'|'public_key_type'|'compile'|'static_gateway'|'listener'|'temporary_directory'
+  constructor(code:HostedStartupFailure['code']){
     super('Invalid hosted live preview configuration')
+    this.code=code
   }
 }
 export function readHostedLiveConfig(env:NodeJS.ProcessEnv){
