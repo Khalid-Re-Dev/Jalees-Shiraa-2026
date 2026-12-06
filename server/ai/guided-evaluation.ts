@@ -1,4 +1,4 @@
-import { createProviderAdapter } from './provider-adapter.ts'
+import { createProviderAdapter, createLocalTrialAdapter } from './provider-adapter.ts'
 import type { CompletionTransport } from './provider-adapter.ts'
 import { digest,cost } from './retrieval.ts'
 import { Failure } from './pipeline.ts'
@@ -34,15 +34,17 @@ const object=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&
  * Transport is explicitly injected by trusted synthetic QA code; no network transport,
  * credential, draft corpus or environment selector here. Application owns all transitions.
  */
-export function createGuidedEvaluator(transport:CompletionTransport){
-  const provider=createProviderAdapter(transport,{timeoutMs:1800,maxTokens:256})
+export function createGuidedEvaluator(transport:CompletionTransport,profile:'standard'|'local-trial'='standard'){
+  const provider=profile==='local-trial'
+    ? createLocalTrialAdapter(transport,{timeoutMs:10000,maxTokens:256})
+    : createProviderAdapter(transport,{timeoutMs:1800,maxTokens:256})
   return async(task:AssessmentTask,parent:AbortSignal):Promise<Verdict>=>{
     if(!Object.hasOwn(criteria,task.stage)||task.response.length>1000||task.evidence.length>500||
       task.previousReading.length>1000||task.previousInference.length>1000||
       !task.passage.trim()||cost(JSON.stringify({id:task.exercise,text:task.passage}))+1>1400||
       (task.stage==='reflection'?task.evidence!=='':!task.evidence.trim()||!task.passage.includes(task.evidence)))
       throw new Failure(422,'invalid_generation')
-    const timer=AbortSignal.timeout(3500)
+    const timer=AbortSignal.timeout(profile==='local-trial'?25000:3500)
     const signal=AbortSignal.any([parent,timer])
     async function assess(phase:'assess'|'recheck'):Promise<Verdict>{
       const binding=digest({task,phase})
