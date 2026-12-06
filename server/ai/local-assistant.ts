@@ -82,7 +82,10 @@ export async function localAssistantApp(options:Options){
       .code(303).header('location','/assistant/?local=1').send()
   })
   app.get('/__jalees/status',async(req)=>{authorize(req);return snapshot()})
-  if(live)app.post('/__jalees/logout',async(req,reply)=>{authorize(req);live.close();accessAbort.abort();claimed=false;return reply.header('set-cookie','jalees_local=; Path=/__jalees; HttpOnly; SameSite=Strict; Max-Age=0').code(303).header('location','/').send()})
+  if(live)app.post('/__jalees/logout',{schema:{body:{type:'object',additionalProperties:false,properties:{}}}},async(req,reply)=>{
+    authorize(req);live.close();accessAbort.abort();claimed=false
+    return reply.header('set-cookie','jalees_local=; Path=/__jalees; HttpOnly; SameSite=Strict; Max-Age=0').send({closed:true})
+  })
   app.post<{Body:{epoch:string}}>('/__jalees/reset',{schema:{body:{type:'object',additionalProperties:false,required:['epoch'],properties:{epoch:epochSchema}}}},async(req)=>{
     authorize(req)
     if(req.body.epoch!==epoch || state.busy || (integration&&guided.session?.isBusy())) throw new Failure(409)

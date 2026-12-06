@@ -46,8 +46,9 @@ export function decodeLocalReply(value:unknown,revision:number):PreviewReply {
     return {kind:value.kind,text:value.text}
   throw Error('Unexpected local reply')
 }
-export async function localRequest(path:'status'|'message'|'reset',payload?:object,signal?:AbortSignal):Promise<unknown>{
+export async function localRequest(path:'status'|'message'|'reset'|'logout',payload?:object,signal?:AbortSignal):Promise<unknown>{
   if(typeof window==='undefined'||(window.location.origin!==localOrigin && !isStagingOrigin(window.location.origin))) throw Error('Local transport disabled')
+  if(path==='logout'&&(window.location.origin!==localOrigin||!payload))throw Error('Local logout disabled')
   const response=await fetch('/__jalees/'+path,{method:payload?'POST':'GET',credentials:'same-origin',
     redirect:'error',cache:'no-store',signal, ...(payload?{headers:{'content-type':'application/json'},body:JSON.stringify(payload)}:{})})
   if(!response.ok) throw Error('Local request rejected')

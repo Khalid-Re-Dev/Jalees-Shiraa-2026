@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import { useEffect, useReducer, useRef, useState, useSyncExternalStore } from 'react'
 import { Mascot } from './mascot'
+import { LivePreviewExit } from './live-preview-exit'
 import { ProgressArchive } from './progress-archive'
 import { Icon } from './icons'
 import { mascotFor } from '@/lib/jalees/mascot-state'
@@ -111,7 +112,7 @@ export function AssistantPreview() {
       {live && <p className={styles.notice}>تجربة حقيقية محدودة بأسئلة ثابتة ونصوص اصطناعية، دون حسابات أو حفظ دائم. قد تنتهي الميزانية قبل اكتمال المسارين. لا تُعد التشغيل أو المحاولة دون اعتماد جديد.</p>}
       {delivery && <p className={styles.notice}>هذه بروفة دون اتصال بخدمة Groq، بسقف 10 استدعاءات محاكية لكل تشغيل. أعد تشغيل البروفة من الطرفية قبل استعراض رحلة المجلس كاملة.</p>}
       {local && localError && <p role="alert" className={styles.notice}>تعذّر الوصول إلى جلسة الاختبار. أعد تحميل الصفحة، وسجّل الدخول مجددًا إذا انتهت صلاحية جلسة الاختبار عبر الإنترنت.</p>}
-      {(staging||live) && <form action="/__jalees/logout" method="post"><button className="secondary-button" type="submit">إنهاء الاختبار وتسجيل الخروج</button></form>}
+      {live?<LivePreviewExit/>:staging&&<form action="/__jalees/logout" method="post"><button className="secondary-button" type="submit">إنهاء الاختبار وتسجيل الخروج</button></form>}
       {staging && localSession?.progressAvailable && <ProgressArchive key={localSession.epoch}/>}
       {localSession?.openUncertain && <p role="alert" className={styles.notice}>تعذّر تأكيد إنشاء سجل التقدم. لن نكرر الإنشاء تلقائيًا. راجع التقدم المحفوظ ثم ابدأ محادثة جديدة أو سجّل الدخول مجددًا.</p>}
       {needsReset && <p className={styles.notice}>توجد جلسة سابقة على الخادم. ابدأ محادثة جديدة قبل إرسال الأسئلة.</p>}
