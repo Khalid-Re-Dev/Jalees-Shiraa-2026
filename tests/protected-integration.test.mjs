@@ -1,3 +1,4 @@
+import { syntheticMockGuidedExample } from '../src/lib/jalees/synthetic-demo.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises'
@@ -229,4 +230,27 @@ test('hosted mock gateway answers platform questions and explicitly rejects unsu
     const reply=res.json();assert.equal(reply.kind,kind,text);assert.match(reply.text,pattern);assert.equal(reply.revision,++revision)
     if(kind!=='explanation')assert.equal(reply.source,undefined)
   }
+})
+
+for(const mentor of ['al-jurjani','al-jahiz','ibn-tabataba'])test('hosted mock foundation demonstration reaches summary: '+mentor,async t=>{
+  t.mock.method(globalThis,'fetch',async()=>assert.fail('No external fetch'))
+  const {request,login}=await setup(t),cookie=await login()
+  const url='/__jalees/majlis'
+  const info=(await request('GET',url,undefined,cookie)).json()
+  const start=await request('POST',url+'/start',{epoch:info.epoch,mentor,level:'foundation'},cookie)
+  assert.equal(start.statusCode,200,start.body)
+  let state=start.json()
+  async function turn(action,text='',evidence=''){
+    const res=await request('POST',url+'/turn',{epoch:info.epoch,session:state.session,revision:state.revision,id:'demo-'+state.revision,action,text,evidence},cookie)
+    assert.equal(res.statusCode,200,res.body);state=res.json()
+  }
+  await turn('ready')
+  for(const stage of ['prior','observation','analysis','inference','feedback','reflection']){
+    assert.equal(state.stage,stage,state.message)
+    const example=syntheticMockGuidedExample(mentor,stage)
+    assert.ok(example)
+    await turn('respond',example.text,example.evidence)
+  }
+  assert.equal(state.complete,true,state.message)
+  assert.ok(state.summary)
 })

@@ -139,3 +139,12 @@ test('project help uses no model and unsupported grammar clears pending state',a
   assert.equal((await turn('حضر الطالب')).source,'grammar-subject')
   assert.equal(fetch.mock.callCount(),0)
 })
+
+test('reference questions discover bibliographic sources without model calls or invented excerpts',async t=>{
+  const {turn,events,fetch}=await setup(t)
+  for(const [prompt,expected] of [['ما مراجع جليس؟',/دلائل الإعجاز/],['ما هي المصادر المناسبة للنحو والإعراب؟',/النحو الواضح/],['هل توجد مراجع عن الجاحظ؟',/البيان والتبيين/],['ما كتب الصرف؟',/شذا العرف/]]){
+    const reply=await turn(prompt);assert.equal(reply.kind,'social');assert.match(reply.text,expected);assert.equal(reply.source,undefined);assert.equal(events.at(-1).calls,0)
+  }
+  assert.equal((await turn('انسخ نص كامل كتاب البيان والتبيين')).kind,'insufficient_knowledge')
+  assert.equal(fetch.mock.callCount(),0)
+})

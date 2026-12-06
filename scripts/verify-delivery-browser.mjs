@@ -149,7 +149,11 @@ try{
   await navigate(localOrigin+'/library/','/library/')
   await waitFor(()=>evaluate(hasText('مكتبة النصوص والمراجع')),'reference library')
   assert.equal(await evaluate('document.querySelectorAll("article[id]").length'),8)
-  await evaluate('document.querySelector("input[name=bayan-reading][value=0]").click()')
+  await waitFor(()=>evaluate('!!document.querySelector("input[name=bayan-reading]")'),'reading controls')
+  await waitFor(async()=>{
+    await evaluate('document.querySelector("input[name=bayan-reading]").click()')
+    return evaluate('[...document.querySelectorAll("button")].some(b=>b.textContent.trim()==="تحقق من قراءتك"&&!b.disabled)')
+  },'reading choice interaction')
   await clickButton('تحقق من قراءتك')
   await waitFor(()=>evaluate(hasText('قراءة موفقة')),'source reading feedback')
   await layoutCheck('reference library desktop')

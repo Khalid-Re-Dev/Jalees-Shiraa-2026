@@ -108,6 +108,7 @@ export function AssistantPreview() {
         <Link href={(dynamicMock&&!staging)||delivery||live?"/majlis/?local=1":"/majlis/"} prefetch={false} className="secondary-button">
           <Icon name="book" /> اختر جليسك
         </Link>
+        <Link href="/library/" prefetch={false} className="secondary-button">مكتبة النصوص والمراجع</Link>
       </div>
       <p className={styles.notice}><Icon name="shield" /> {local ? (localSession ? localLabel+(dynamicMock?' — المعرفة التجريبية محدودة بأمثلة معينة؛ ليست خدمة إعراب أو محادثة عامة.':' — تجربة بأسئلة اصطناعية محددة فقط.')+' للبالغين فقط. لا تدخل بيانات شخصية أو بيانات طلاب.' : 'جارٍ التحقق من جلسة الاختبار…') : 'معاينة محلية ببيانات اصطناعية وردود معدّة للاختبار. لا يوجد اتصال حي بالنموذج، ولا تُحفظ رسائلك أو تُرسل إلى خادم.'}</p>
       {live && <p className={styles.notice}>تجربة حقيقية محدودة بأسئلة ثابتة ونصوص اصطناعية، دون حسابات أو حفظ دائم. قد تنتهي الميزانية قبل اكتمال المسارين. لا تُعد التشغيل أو المحاولة دون اعتماد جديد.</p>}

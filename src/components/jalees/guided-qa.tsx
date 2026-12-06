@@ -9,7 +9,7 @@ import { localOrigin, isStagingOrigin, qaEnabled } from '@/lib/jalees/local-assi
 import { MentorPortrait } from './mentor-portrait'
 import { Mascot } from './mascot'
 import { LivePreviewExit } from './live-preview-exit'
-import { syntheticGuidedExample } from '@/lib/jalees/synthetic-demo'
+import { syntheticGuidedExample, syntheticMockGuidedExample } from '@/lib/jalees/synthetic-demo'
 import type { guidedSession, Action } from '../../../server/ai/guided-majlis'
 
 type View=ReturnType<ReturnType<typeof guidedSession>['snapshot']>
@@ -47,7 +47,7 @@ export function GuidedQa({mentor,onMode,jurjaniPortrait=false}:{mentor?:string;j
   const staging=isStagingOrigin(location.origin)
   const live=!!status.liveBudget
   const current=status.current
-  const sample=current&&(status.fixtureMode||(staging&&current.level==='foundation'))?syntheticGuidedExample(current.mentor,current.stage):null
+  const sample=current?(status.fixtureMode?syntheticGuidedExample(current.mentor,current.stage):staging&&current.level==='foundation'?syntheticMockGuidedExample(current.mentor,current.stage):null):null
   const readingReference=current?mentorReference(current.mentor):undefined
   async function run(path:string,body:object){
     if(!status||controller.current)return

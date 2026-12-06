@@ -12,3 +12,18 @@ export function syntheticGuidedExample(mentor:string,stage:string):{text:string;
   const [text,evidence]=expected[stage]
   return {text,evidence}
 }
+
+// Separate authored examples for the local rule-based mock assessor.
+// Do not change the exact live-preview allowlist or approved trial fixtures.
+const mockReadings:Record<string,readonly [string,string,string]> = {
+  'al-jurjani':['تقديم المكان يلفت الانتباه إلى النافذة','وجود النافذة في أول الجملة يبرز المكان قبل الطفل','تقديم عبارة النافذة يدل على أهمية المكان'],
+  'al-jahiz':['وصف الباب الأزرق يساعد الزائر على تمييز المكان','ذكر الباب الأزرق يجعل الإرشاد أدق للزائر','سأبين كيف يوضح لون الباب الأزرق اتجاه الزائر'],
+  'ibn-tabataba':['تغير الضوء يبين الحركة بعد السكون','ارتجاف الضوء يوحي بالحركة عند عبور القارب','سأوضح أن الضوء يربط بداية المشهد بعبور القارب']
+}
+export function syntheticMockGuidedExample(mentor:string,stage:string){
+  const base=syntheticGuidedExample(mentor,stage)
+  if(!base||!Object.hasOwn(mockReadings,mentor))return base
+  const [analysis,inference,feedback]=mockReadings[mentor]
+  const text=stage==='analysis'||stage==='scaffold'?analysis:stage==='inference'?inference:stage==='feedback'?feedback:base.text
+  return {...base,text}
+}
