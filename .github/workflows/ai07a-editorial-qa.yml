@@ -1,0 +1,25 @@
+name: AI-07A Editorial QA
+on:
+  push:
+    branches: [feat/ai-07a-knowledge-engineering]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  editorial:
+    if: github.ref == 'refs/heads/feat/ai-07a-knowledge-engineering'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+      - uses: pnpm/action-setup@v4
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm knowledge:audit
+      - run: pnpm knowledge:evaluate
+      - run: pnpm lint
+      - run: pnpm build

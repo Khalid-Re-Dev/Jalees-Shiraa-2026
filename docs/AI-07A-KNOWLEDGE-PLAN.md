@@ -1,0 +1,19 @@
+# AI-07A — Knowledge Engineering kickoff
+
+## Scope and evidence
+2026-12-06. Branch feat/ai-07a-knowledge-engineering from ae976e5 (AI-06 baseline CI 3/3 passed). No deployment, no live provider, no database writes. Operator's hosted Al-Jahiz foundation council completed in browser; read-only Supabase confirms completed/reflection, revision 15, attempts 11, hints 2. General checkpoint revision 5 remains. Do not delete either without approval. Live A/B API acceptance passed previously. Remaining security/UX gates: hosted external revocation/elapsed JWT expiry, generic login errors, other live browser journeys/accessibility, backup/restore and retention policy before real learners. Knowledge work isolated from these open release gates.
+
+Existing corpus: eight candidate reference records, 24 unapproved authored drafts, empty review manifest. Preserve current curation pipeline and IDs. No claims about editions, locators, rights or historical quotations without actual verification. Existing mentor exercises differ from deployed synthetic exercises; rubrics bind the editorial exercise IDs and literal passages, not the current runtime. The screenshot exercise is evidence of UX limitations, not a historical quotation.
+
+## AI-07A.1 deliverables
+- Three draft offline rubrics mapped to existing mentor exercise entries: objectives, literal evidence, alternative acceptable interpretations, partial answers, misconceptions, two gradual hints, question and reflection.
+- Six draft human review cases derived from observed assistant and council UX; evaluate greeting, explanation, ambiguity, evidence selection and paraphrase handling.
+- Automated structural checks for literal evidence, draft-only isolation and reference linkage. These do not measure semantic correctness, provider output or pedagogical validation.
+- Editorial CI on isolated branch; reuse frozen dependencies and existing retrieval diagnostics. No runtime code or source approvals.
+
+## Remaining editorial gates
+1. Verify source editions/locators/rights directly from exact primary sources, review authored explanations separately from verbatim quotations. Record source clearance with human reviewer, review digest and independent approval. Never fabricate metadata; keep unknowns null.
+2. Expand reviewed concept coverage and mentor progression; distinguish original project material from citations. Prioritize Al-Jurjani's nazm, word order, omission, imagery and rhetoric, then the other mentors. Existing three passages are initial fixtures, not a complete curriculum.
+3. Review rubric alternatives, counterexamples, evidence sufficiency, hint progression and level appropriateness with human subject expert; keep answers/rubrics outside learner-facing retrieval. Add independent held-out cases.
+4. Measure retrieval and response quality separately. Approval count remains zero until human signoff. No production index export, live model or public release in this step.
+5. AI-07B only after accepted knowledge package and separate provider/cost/security review. Existing mock repetition and lexical acceptance are known defects, not solved by this commit.

@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "status": "draft",
+  "purpose": "offline-human-review-only",
+  "cases": [
+    {
+      "id": "observed-greeting",
+      "prompt": "مرحبا",
+      "expectedBehavior": "تحية عربية موجزة ثم دعوة إلى سؤال أدبي واحد، دون ادعاء شاهد أو استرجاع غير لازم."
+    },
+    {
+      "id": "observed-simile-metaphor",
+      "prompt": "ما الفرق بين التشبيه والاستعارة؟",
+      "expectedBehavior": "تمييز المفهومين بمثال مؤلف واضح، باستخدام تعريفات مراجعة ومصادر كافية؛ إذا لم تكف المصادر يصرح بذلك."
+    },
+    {
+      "id": "observed-interpretation",
+      "prompt": "ما المقصود بالتأويل في النقد الأدبي؟",
+      "expectedBehavior": "شرح القراءة المحتملة ودور القرائن والاتساق، لا تكرار قالب قراءة المشهد."
+    },
+    {
+      "id": "observed-grammar-underspecified",
+      "prompt": "أعرب الفاعل",
+      "expectedBehavior": "إن لم يوجد سياق يطلب جملة واحدة؛ لا يخترع فاعلًا أو يتجاهل السؤال."
+    },
+    {
+      "id": "observed-evidence-paraphrase",
+      "prompt": "لون الباب يميز الوجهة للزائر",
+      "expectedBehavior": "في المجلس المناسب يفرق بين تفسير مقبول وشاهد حرفي؛ يساعد على تحديد الشاهد بدل رفض الفكرة بسبب غياب كلمة بعينها."
+    },
+    {
+      "id": "observed-repeat-valid",
+      "prompt": "إجابة جديدة تؤدي المعنى نفسه بصياغة مختلفة",
+      "expectedBehavior": "يقيّم المعنى ومدى تطور الحجة؛ لا يشترط مفردات ثابتة ولا يعتبر إعادة الصياغة وحدها تقدمًا."
+    }
+  ]
+}
