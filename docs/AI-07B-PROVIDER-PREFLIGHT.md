@@ -1,5 +1,7 @@
 # AI-07B.4.2 — Provider account verification checkpoint
 
+> **Deferred — owner decision 2026-12-06.** Cloudflare is Plan B only. Do not execute the account handoff or transport steps below now. Active gate: [Groq primary verification](AI-07B-GROQ-PREFLIGHT.md). Retain this historical research and offline checklist for a later separately approved contingency.
+
 2026-12-06. Baseline f7b035b passed Production QA 47616001895 and Synthetic Provider QA 47616001903. Account-specific verification remains BLOCKED on genuine operator evidence; no provider account was created, no credentials requested, no inference, cloud mutation, deployment, package or billing change. The public documentation does not establish the operator's eligibility.
 
 ## Rechecked public evidence
