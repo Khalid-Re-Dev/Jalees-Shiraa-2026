@@ -9,7 +9,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { compile } from './compile.ts'
 import { loadIndex } from './retrieval.ts'
 import { createPipeline, Failure, session } from './pipeline.ts'
-import { mockProvider } from './providers.ts'
+import { syntheticConversationProvider } from './conversation.ts'
+import { createProviderAdapter } from './provider-adapter.ts'
 import { makeGuidedState, registerScopedGuidedMajlis } from './guided-routes.ts'
 import { readStagingConfig } from './staging-config.ts'
 import { createIdentityProvider, readIdentityConfig, IdentityFailure } from './identity.ts'
@@ -92,7 +93,7 @@ export async function stagingApp({config,root:directory,index,clock=Date.now,ide
       throw error
     }
   }
-  const handle=createPipeline({index,provider:mockProvider,policy:({principal})=>({allow:[...access.values()].some(a=>a.owner===principal && a.expires>clock())}),
+  const handle=createPipeline({index,provider:createProviderAdapter(r=>syntheticConversationProvider(r.messages.map(m=>({...m})),r.maxTokens,r.signal)),syntheticConversation:true,policy:({principal})=>({allow:[...access.values()].some(a=>a.owner===principal && a.expires>clock())}),
     inputBudget:16384,inputTokens:4096,outputBudget:512,outputBytes:4096,countTokens:text=>Buffer.byteLength(text,'utf8')})
   const snapshot=(value:Access)=>({epoch:value.epoch,revision:value.state.revision,mode:'staging-mock' as const,...(checkpointRepository?{progressAvailable:true as const}:{}) ,...(value.openUncertain?{openUncertain:true as const}:{})})
   app.addHook('onClose',async()=>{for(const key of access.keys())revoke(key)})

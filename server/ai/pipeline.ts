@@ -8,12 +8,13 @@ interface Options {
   policy: (input: {principal:string; lesson:string; stage:number; history:State['history']; request:Turn; signal:AbortSignal}) => Decision | Promise<Decision>
   metrics?: (sample: Record<string,number|string|boolean|null>) => void
   timeout?:number; inputBudget?:number; retrievalBudget?:number; outputBudget?:number; perMinute?:number
-  outputBytes?:number; inputTokens?:number; countTokens?:(text:string)=>number
+  outputBytes?:number; inputTokens?:number; countTokens?:(text:string)=>number; syntheticConversation?:boolean
 }
 import { customStages, guidedDemo } from '../../src/lib/jalees/education.ts'
 import { cost, digest } from './retrieval.ts'
 import { internalPolicy } from './policy.ts'
-import { turnScope } from './context.ts'
+import { turnScope,isDomain } from './context.ts'
+import { planGeneralConversation } from './conversation.ts'
 
 export type Diagnostic = 'authentication_failure' | 'model_unavailable' | 'provider_rate_limit' |
   'invalid_provider_request' | 'timeout' | 'network_failure' | 'invalid_generation' | 'provider_failure' | 'cancelled'
@@ -50,9 +51,10 @@ export function session(owner: string, lesson: string, stage = 0, scope?: Scope,
   return { owner, lesson, exerciseId, stage, scope:scope && Object.freeze({...scope}), hintLevel:0, attempts:0, revision: 0, history: [], recent: new Map(), busy: false }
 }
 export function createPipeline({ index, provider, policy, metrics = () => {}, timeout = 4500,
-  inputBudget = 4096, retrievalBudget = 1400, outputBudget = 512, perMinute = 30, outputBytes = outputBudget, inputTokens = 4096, countTokens = cost }: Options) {
+  inputBudget = 4096, retrievalBudget = 1400, outputBudget = 512, perMinute = 30, outputBytes = outputBudget, inputTokens = 4096, countTokens = cost, syntheticConversation = false }: Options) {
   if (typeof policy !== 'function' || ![timeout,inputBudget,retrievalBudget,outputBudget,perMinute,outputBytes,inputTokens]
     .every(n => Number.isSafeInteger(n) && n > 0)) throw Error('Invalid configuration')
+  if(syntheticConversation && !index.syntheticOnly) throw Error('Conversation pilot requires synthetic knowledge')
   const rates = new Map<string,{until:number;count:number}>()
   return async function handle({ principal, state, request, signal = new AbortController().signal }: {principal:string; state:State; request:Turn; signal?:AbortSignal}) {
     const started = performance.now()
@@ -126,15 +128,18 @@ export function createPipeline({ index, provider, policy, metrics = () => {}, ti
       const previous = state.recent.get(request.id)
       if (previous && previous.fingerprint !== fingerprint) throw new Failure(409)
       if (!previous && request.revision !== state.revision) throw new Failure(409)
-      const selectedScope = timed('routing', () => request.op === 'message' ? turnScope(state.scope,request.text,state.history.at(-1)?.domain,isFollowup(request.text)) : state.scope)
+      const conversation = syntheticConversation && request.op==='message' && !previous && state.scope?.mode==='general' &&
+        state.scope.mentor==='' && isDomain(state.scope.domain) ? timed('routing',()=>planGeneralConversation(state,request.text)) : undefined
+      const selectedScope = timed('routing', () => conversation?.kind==='search' && conversation.domain && state.scope ?
+        {...state.scope,domain:conversation.domain} : request.op === 'message' ? turnScope(state.scope,request.text,state.history.at(-1)?.domain,isFollowup(request.text)) : state.scope)
       const [decision, fast, result] = await Promise.all([
         timed('validation', () => deadline(Promise.resolve(policy({
           principal, lesson:state.lesson, stage:state.stage, history:structuredClone(state.history), request:structuredClone(request), signal:timers
         })), timers)),
         timed('routing', () => request.op === 'status'),
-        timed('retrieval', () => request.op === 'message' && !previous && selectedScope !== null &&
+        timed('retrieval', () => request.op === 'message' && !previous && conversation?.kind!=='local' && selectedScope !== null &&
           !(state.scope?.mode === 'general' && isFollowup(request.text) && !state.history.at(-1)?.quote) ?
-          index.search(retrievalQuery(state,request.text), state.lesson, state.stage, retrievalBudget,selectedScope,state.exerciseId) : null)
+          index.search(conversation?.kind==='search' && conversation.query ? conversation.query : retrievalQuery(state,request.text), state.lesson, state.stage, retrievalBudget,selectedScope,state.exerciseId) : null)
       ])
       timers.throwIfAborted()
       if (decision?.allow !== true || (state.scope && !policyAllows(state.scope,request.text))) throw new Failure(403)
@@ -149,6 +154,7 @@ export function createPipeline({ index, provider, policy, metrics = () => {}, ti
       if (state.scope) body = fast ? {kind:'status',text:state.scope.mode === 'general' ? 'المساعد الأدبي جاهز.' : customStages[state.stage].question} : {kind:'insufficient_knowledge',text:'لا يتوفر شاهد معتمد يجيب عن هذا السؤال.'}
       if (!fast && state.scope?.mode === 'general' && selectedScope === null)
         body = {kind:'clarification',text:'هل تقصد سؤالاً في النحو أم البلاغة أم مجالاً آخر من اللغة العربية؟ حدد الجانب الذي تريد شرحه.'}
+      if(conversation?.kind==='local')body=conversation.reply
       let next = state.stage
       if (result) m.cacheHit = result.hit
       if (!fast && result?.chunks.length && state.scope && selectedScope) {
@@ -206,8 +212,10 @@ export function createPipeline({ index, provider, policy, metrics = () => {}, ti
       state.hintLevel = body.hintLevel ?? state.hintLevel
       state.stage = next
       state.revision++
-      if (body.source) state.history = [...state.history,{ source:body.source, stage:state.scope ? priorStage : next, ...(state.scope ? {quote:body.quote,domain:selectedScope?.domain} : {}) }].slice(-3)
-      if (!fast && state.scope?.mode === 'general' && !body.source && !isFollowup(request.text)) state.history = []
+      if (body.source) state.history = [...state.history,{ source:body.source, stage:state.scope ? priorStage : next, ...(state.scope ? {quote:body.quote,domain:selectedScope?.domain,...(syntheticConversation&&state.scope.mode==='general'?{followup:isFollowup(request.text)}:{})} : {}) }].slice(-3)
+      if (!fast && state.scope?.mode === 'general' && !body.source &&
+        (conversation?.kind==='local'?!conversation.preserveHistory:!isFollowup(request.text))) state.history = []
+      if(!fast&&syntheticConversation&&state.scope?.mode==='general')state.pendingClarification=conversation?.kind==='local'?conversation.pending:undefined
       const reply = { ...body, stage:next, revision:state.revision }
       state.recent.set(request.id, { fingerprint, reply:structuredClone(reply) })
       if (state.recent.size > 16) state.recent.delete(state.recent.keys().next().value!)

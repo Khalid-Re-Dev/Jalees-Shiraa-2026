@@ -7,7 +7,7 @@ export const previewFailurePrompt = 'جرّب تعذّر الاتصال'
 export const previewQuote = 'يَعْبُرُ النَّهْرُ بين الأشجار في ضوء الصباح.'
 
 export type PreviewReply = {
-  kind: 'explanation' | 'insufficient_knowledge' | 'clarification'
+  kind: 'explanation' | 'insufficient_knowledge' | 'clarification' | 'social'
   text: string
   source?: { id: string; label: string; quote: string }
 }

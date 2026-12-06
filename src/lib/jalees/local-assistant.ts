@@ -38,7 +38,7 @@ export function decodeLocalReply(value:unknown,revision:number):PreviewReply {
        typeof value.quote!=='string' || !value.quote.trim() || value.quote.length>8192) throw Error('Invalid local evidence')
     return {kind:'explanation',text:value.text,source:{id:value.source,label:'شاهد اصطناعي للاختبار فقط',quote:value.quote}}
   }
-  if((value.kind==='insufficient_knowledge'||value.kind==='clarification') && value.source===undefined && value.quote===undefined)
+  if((value.kind==='insufficient_knowledge'||value.kind==='clarification'||value.kind==='social') && value.source===undefined && value.quote===undefined)
     return {kind:value.kind,text:value.text}
   throw Error('Unexpected local reply')
 }
