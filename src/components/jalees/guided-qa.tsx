@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import styles from './assistant-preview.module.css'
 import Link from 'next/link'
 import { mascotFor } from '@/lib/jalees/mascot-state'
+import { mentorReference } from '@/lib/jalees/reference-library'
 import { mentors } from '@/lib/jalees/catalog'
 import { localOrigin, isStagingOrigin, qaEnabled } from '@/lib/jalees/local-assistant'
 import { MentorPortrait } from './mentor-portrait'
@@ -46,7 +47,8 @@ export function GuidedQa({mentor,onMode,jurjaniPortrait=false}:{mentor?:string;j
   const staging=isStagingOrigin(location.origin)
   const live=!!status.liveBudget
   const current=status.current
-  const sample=status.fixtureMode&&current?syntheticGuidedExample(current.mentor,current.stage):null
+  const sample=current&&(status.fixtureMode||(staging&&current.level==='foundation'))?syntheticGuidedExample(current.mentor,current.stage):null
+  const readingReference=current?mentorReference(current.mentor):undefined
   async function run(path:string,body:object){
     if(!status||controller.current)return
     const c=new AbortController();controller.current=c
@@ -89,7 +91,7 @@ export function GuidedQa({mentor,onMode,jurjaniPortrait=false}:{mentor?:string;j
         <h2 className="font-semibold">مسار المجلس</h2>
         <ol className="my-3 grid gap-1">{Object.entries(labels).map(([id,label])=><li key={id} aria-current={current.stage===id?'step':undefined}
           className={current.stage===id?'font-semibold text-[var(--accent-text)]':'text-[var(--muted)]'}>{label}{id==='scaffold'?' (عند الحاجة)':''}</li>)}</ol>
-        <p>{current.level==='advanced'?'المستوى المتقدم':'المستوى التأسيسي'}</p>
+        <p>{current.level==='advanced'?'المستوى المتقدم':'المستوى التأسيسي'}</p>{readingReference && <div className="mt-4 border-t border-[var(--line)] pt-3 text-sm leading-7"><p>قراءة إضافية مستقلة عن النص الاصطناعي</p><Link href={"/library/#"+readingReference.id} className="text-[var(--accent-text)] underline">{readingReference.title}</Link></div>}
       </aside><div className={styles.chat}>
         <header className={styles.chatHeader}><div className={styles.chatIdentity}><Mascot expression={expression} className={styles.avatar}/>
           <h2>{current.complete?'تمت الجلسة':labels[current.stage]}</h2></div><span role="status">{busy?'جارٍ معالجة المشاركة…':''}</span></header>

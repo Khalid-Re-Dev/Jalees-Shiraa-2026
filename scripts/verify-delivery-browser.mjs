@@ -145,6 +145,19 @@ try{
     await layoutCheck('portrait profile')
     await screen('09-jurjani-profile')
   }
+  phase='reference-library'
+  await navigate(localOrigin+'/library/','/library/')
+  await waitFor(()=>evaluate(hasText('مكتبة النصوص والمراجع')),'reference library')
+  assert.equal(await evaluate('document.querySelectorAll("article[id]").length'),8)
+  await evaluate('document.querySelector("input[name=bayan-reading][value=0]").click()')
+  await clickButton('تحقق من قراءتك')
+  await waitFor(()=>evaluate(hasText('قراءة موفقة')),'source reading feedback')
+  await layoutCheck('reference library desktop')
+  await screen('14-reference-library',true)
+  await viewport(390,844)
+  await layoutCheck('reference library mobile')
+  await screen('15-reference-library-mobile',true)
+  await viewport(1440,900)
   phase='assistant'
   await navigate(grant,'/assistant/')
   await waitFor(()=>evaluate(hasText('عرض محلي محمي · محاكاة متكاملة')),'protected rehearsal label')
