@@ -1,5 +1,5 @@
 import type { Provider } from './dialogue.ts'
-import { createProviderAdapter } from './provider-adapter.ts'
+import { createLocalTrialAdapter } from './provider-adapter.ts'
 import { Failure } from './pipeline.ts'
 
 /**
@@ -14,7 +14,7 @@ export function createGroqTrialProvider(transport: Provider, maxRequests = 10): 
   let attempts = 0
   let inFlight = false
   let stopped = false
-  const bounded = createProviderAdapter(async request => {
+  const bounded = createLocalTrialAdapter(async request => {
     if (stopped || inFlight || attempts >= maxRequests)
       throw new Failure(429, 'provider_rate_limit')
     request.signal.throwIfAborted()
@@ -35,7 +35,7 @@ export function createGroqTrialProvider(transport: Provider, maxRequests = 10): 
     } finally {
       inFlight = false
     }
-  }, {inputBytes:4096})
+  }, {inputBytes:4096,timeoutMs:10000})
   // Stop on invalid response/timeout at the adapter boundary as well. A competing
   // request is rejected without opening another transport or releasing the first.
   return async (messages, maxTokens, signal) => {
